@@ -1,0 +1,10 @@
+{
+  "name": "familysaga-prevod",
+  "description": "Převede rodokmen z tabulek, dokumentů, poznámek a fotek do rodinného archivu FamilySaga, pomůže ho doplnit, nahraje i výzkum z nástroje Rodokmen a naváže bádáním na rodokmen, který už ve FamilySaga je.",
+  "version": "1.0.0",
+  "author": {
+    "name": "FamilySaga"
+  },
+  "homepage": "https://familysaga.eu/mam-rodokmen",
+  "license": "MIT"
+}
