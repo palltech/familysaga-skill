@@ -886,6 +886,8 @@ def main():
             with open(arg.kam, "w", encoding="utf-8", newline="\n") as f:
                 f.write(text)
             print(f"Popis appky uložen do {arg.kam} ({len(text)} znaků, {text.splitlines()[0].strip('<!- >')}). Přečti ho celý.")
+            import verze
+            verze.ohlas()
             return 0
         if arg.prikaz in ("chybi", "erb"):
             return chybi_a_erb(arg)

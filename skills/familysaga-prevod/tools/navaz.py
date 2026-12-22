@@ -23,6 +23,7 @@ import argparse, datetime, io, json, os, shutil, sys, tempfile, urllib.error, ur
 import xml.etree.ElementTree as ET
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import zmeny  # noqa: E402  (stejná složka: změny z appky)
 import vyzkum  # noqa: E402  (stejná složka: převod výzkumu na balík, podle něj se ověřuje cesta tam a zpátky)
 
 # ---------- stažení ----------
@@ -306,6 +307,8 @@ def stav_md(rod, rod_id, url, cil):
         "- Většina převzatých údajů je od rodiny (`fam`), ne z matriky. Bádání je má ověřit a doložit zápisy.",
         f"- Výsledky se nahrávají do téhož rodokmenu: `python -I -X utf8 <převodní skill>/tools/vyzkum.py . --rod {rod_id}`",
         "  (nejdřív bez `--ano`, po souhlasu uživatele s `--ano`). Co rodina opravila v appce, se nepřepíše.",
+        f"- Co rodina mezitím změnila v appce: `python -I -X utf8 <převodní skill>/tools/zmeny.py . --rod {rod_id}`",
+        "  Pustit na začátku každého sezení a před každým nahráním, změny zapracovat sem a převzetí potvrdit.",
         "- Od prvního nahrání je zdrojem rodokmenu tahle složka. Nový soubor GEDCOM už do něj appka nevezme.",
         ""])
     cesta = os.path.join(cil, "data", "STAV.md")
@@ -433,7 +436,7 @@ def main():
         os.makedirs(cil, exist_ok=True)
         appka, obrazku = zaloz(rod, rod_id, url, archiv, cil)
         if posledni:
-            appka["rody"] = {rod_id: {"prevzato_do": posledni}}
+            zmeny.zapis_prevzeti(appka, rod_id, url, posledni)
             with open(os.path.join(cil, "data", "appka.json"), "w", encoding="utf-8", newline="\n") as f:
                 f.write(json.dumps(appka, ensure_ascii=False, indent=1) + "\n")
         stav_md(rod, rod_id, url, cil)
@@ -444,6 +447,10 @@ def main():
     print(f"Převzato z {'archivu ' + archiv if a.archiv else f'{url}/rod/{rod_id}'} do {cil}:")
     print(f"  {len(predku)} předků v {max(predku, default=0).bit_length()} generacích, {len(rod['osoby']) - len(predku)}"
           f" dalších příbuzných, {len(rod['zapisy'])} zápisů a dokladů, {obrazku} obrázků, {len(rod['mista'])} míst.")
+    doplnit = [o["jmeno"] for o in rod["osoby"] if "(doplňte)" in o["jmeno"]]
+    if doplnit:
+        print(f"  Místa ve stromu, která v appce ještě nikdo nevyplnil: {', '.join(doplnit)}. Zeptej se na ně"
+              " uživatele a doplň je v data/osoby.py (id nech), jinak není od čeho bádat.")
     rozdily = over(rod, rod_id, cil)
     if not rozdily:
         print("  Kontrola: složka dává zpátky přesně to, co appka má. Nahrání hned teď by nic nezměnilo.")

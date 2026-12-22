@@ -31,6 +31,7 @@ for _s in (sys.stdout, sys.stderr):
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import nabidky  # noqa: E402  (stejná složka: co v appce doplnit)
+import podnety  # noqa: E402  (stejná složka: podněty na zajímavosti)
 
 SOUBORY = ["osoby.py", "zaznamy.json", "prepisy.json", "svazky.json", "dokumenty.json",
            "mista.json", "stavby.json", "zvyrazneni.json", "web.json", "zajimavosti.md", "pribeh.md", "appka.json"]
@@ -84,7 +85,7 @@ def slug(text):
 
 def rozdel_jmeno(n):
     """'Josef Novák (1831-1899)' -> ('Josef Novák', '1831-1899', None);
-    'Václav Novák (mistr ševcovský, Lipnice 1855)' -> ('Václav Novák', None, 'mistr ševcovský, ...')."""
+    'Václav Novák (mistr ševcovský, Lhota 1855)' -> ('Václav Novák', None, 'mistr ševcovský, ...')."""
     m = re.match(r"^(.*?)\s*\((.*)\)\s*$", n)
     if not m:
         return n.strip(), None, None
@@ -100,7 +101,7 @@ def osoby(stav):
     for n, o in (stav["P"] or {}).items():
         # Pohlaví plyne z čísla (sudé = muž); sex="..." u osoby 1 a tam, kde to appka má jinak (i prázdné = neznámé).
         pohlavi = o["sex"] if "sex" in o else (None if n == 1 else ("M" if n % 2 == 0 else "F"))
-        # id = stálé id osoby v appce: "app-..." u osoby přidané v appce (tools/zmeny_z_appky.py), "g-..." a jiná
+        # id = stálé id osoby v appce: "app-..." u osoby přidané v appce (zmeny.py), "g-..." a jiná
         # u rodu převzatého z appky (navaz.py). Bez id je to "k<číslo>".
         vysledek[o.get("id") or f"k{n}"] = dict(kekule=n, jmeno=o.get("n", "?"), roky=o.get("y", ""), stav=o.get("st", "unk"),
                                  pohlavi=pohlavi or "", fakta=list(o.get("f", [])), poznamka=o.get("note", ""),
@@ -198,7 +199,7 @@ RADEK_OBRAZKU = re.compile(r"^[ \t]*\*Obr[áa]zek:\*[ \t]*(.*?)[ \t]*$", re.M)
 def zajimavosti(text):
     """data/zajimavosti.md -> [(nadpis, text, podklady, obrázek)]. Odkazy [jméno](adresa) zůstanou jen jako jméno.
     Obrázek = hodnota z řádku „*Obrázek:* ...“ (kdekoli v oddílu zajímavosti, vedle *Podklady:*), bez něj None."""
-    text = bez_odkazu(text)
+    text = podnety.bez_podnetu(bez_odkazu(text).replace("\r\n", "\n"))  # pokyny k práci rodina vidět nemá
 
     def odstavce(t):
         return "\n\n".join(spoj_radky(o.splitlines()) for o in re.split(r"\n\s*\n", t) if o.strip())
@@ -885,6 +886,43 @@ def stav_v_appce(projekt, url, klic, rod_id):
     return False, "z tohoto výzkumu appka zatím nemá žádné nahrání"
 
 
+def neprevzate_zmeny(stav, url, klic, rod_id):
+    """Změny z appky, které výzkum ještě nemá. Vrací (text nebo None, smí se nahrát?).
+    Nahrát se nesmí, když by se tím něco ztratilo nebo zdvojilo: při prvním nahrání výzkumu nemá appka s čím
+    porovnávat a platil by výzkum; nová osoba z appky může stát na místě, kde má výzkum někoho jiného."""
+    import zmeny  # až tady: zmeny.py čte výzkum přes tenhle soubor
+    try:
+        nove = zmeny.stahni(url, klic, rod_id, zmeny.prevzato_do(stav.get("appka"), rod_id, url)).get("zmeny") or []
+        zbyva, obsazene = zmeny.chybi_ve_vyzkumu(nove, stav)
+        if not zbyva:
+            return None, True
+        pozadavek = urllib.request.Request(f"{url}/api/rody/{rod_id}/davky", headers={"Authorization": f"Bearer {klic}"})
+        with urllib.request.urlopen(pozadavek, timeout=30) as odpoved:
+            poprve = not any("vyzkum.py" in (d.get("zdroj") or "") for d in json.loads(odpoved.read().decode("utf-8")))
+    except (zmeny.Nejde, urllib.error.URLError, OSError, ValueError) as ex:
+        return f"nepodařilo se zjistit, co se změnilo v appce ({ex})", True
+    text = f"výzkum ještě nemá {len(zbyva)} změn, které jsou v appce. Vypíše je zmeny.py . --rod {rod_id}"
+    if obsazene:
+        return text + "; některá nová osoba stojí na místě, kde má výzkum někoho jiného", False
+    if poprve:
+        return text + "; první nahrání výzkumu by je přepsalo", False
+    return text + " (nahrání je nepřepíše)", True
+
+
+def vypis_praci(projekt, odmitnuto):
+    """Podněty z bádání, které čekají na zpracování, a pokyny v CLAUDE.md projektu. Čte se z disku."""
+    import nastav_projekt  # až tady: používá tenhle soubor
+    cekaji = podnety.cekajici(*(podnety.cti(projekt, s).replace("\r\n", "\n") for s in (podnety.SOUBOR, "zajimavosti.md")))
+    if cekaji:
+        print(f"PODNĚTY Z BÁDÁNÍ: {len(cekaji)} čeká na zpracování: {'; '.join(n for n, _, _ in cekaji[:5])}"
+              f"{f' a dalších {len(cekaji) - 5}' if len(cekaji) > 5 else ''}. Celé je vypíše podnety.py.")
+    stav = nastav_projekt.stav_pokynu(projekt)
+    if stav == "zastarale":
+        print("POKYNY V PROJEKTU jsou ze starší verze skillu: pusť nastav_projekt.py a řekni uživateli, co přibylo.")
+    elif stav == "chybi" and "pokyny-v-projektu" not in odmitnuto:
+        print("POKYNY V PROJEKTU chybí, bádání pro FamilySaga nic nesbírá. Nabídni je [pokyny-v-projektu] (nastav_projekt.py).")
+
+
 def vypis_nabidky(projekt):
     """Co by šlo v appce doplnit a matriky to nevyřeší. Bere poslední uložený stav výzkumu, nic neposílá."""
     commit = (git(projekt, "rev-parse", "HEAD") or "").strip() or None
@@ -896,6 +934,7 @@ def vypis_nabidky(projekt):
     except ValueError as ex:  # výzkum už může být nahraný, kvůli nabídkám se nekončí chybou
         print(f"NABÍDKY nevypisuji: {ex}. Oprav ho, jinak by se nabízelo i to, co uživatel odmítl.")
         return
+    vypis_praci(projekt, odmitnuto)
     seznam = nabidky.nabidky_vyzkumu(stav, osoby(stav), odmitnuto)
     if not seznam:
         print("NABÍDKY: nic dalšího k doplnění.")
@@ -980,6 +1019,12 @@ def main():
                       " Ty se nenahrají. Nejdřív je ulož.")
         print("  O žijících osobách appka uloží jen jméno, rok narození a povolání.")
 
+        smi = True
+        if klic:
+            text_zmen, smi = neprevzate_zmeny(stav, url, klic, rod_id)
+            if text_zmen:
+                print(f"  ZMĚNY Z APPKY: {text_zmen}.")
+
         if chyby:
             if a.ano:
                 sys.exit("Nic jsem neposlal: výzkum má chyby (viz výše).")
@@ -991,6 +1036,8 @@ def main():
         if not klic:
             sys.exit("Chybí klíč. V appce: Nastavení rodokmenu, Nahrávání z výzkumu, vytvořit klíč. Appka ukáže obsah"
                      " souboru .familysaga.json: uložte ho do své domovské složky.")
+        if not smi:
+            sys.exit("Nic jsem neposlal: nejdřív převezmi změny z appky do výzkumu (zmeny.py), ulož je a potvrď převzetí.")
         popis = posledni["popis"] if posledni else None
         zdroj = f"vyzkum.py, výzkum {posledni['id']}" if posledni else "vyzkum.py"
         # Commit výzkumu, ze kterého se nahrává: podle něj --stav pozná, že appka je aktuální.

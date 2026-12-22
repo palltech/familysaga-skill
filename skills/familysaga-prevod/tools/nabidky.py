@@ -9,6 +9,8 @@ znovu (zapisuje familysaga.py odmitnuto <klíč>). Jen standardní knihovna, nic
 import json, os, re, unicodedata
 from datetime import date
 
+import podnety  # stejná složka
+
 SOUBOR = ".familysaga-nabidky.json"
 KLIC = re.compile(r"^[a-z0-9][a-z0-9-]{0,80}$")
 # „* 1. 2. 1900 Litomyšl čp. 512“ -> Litomyšl. Jen narození, křest, sňatek a úmrtí: tam je obec v 1. pádě.
@@ -120,4 +122,12 @@ def nabidky_vyzkumu(stav, lide, odmitnuto=()):
     if not any(d.get("img") for d in stav.get("dokumenty") or []):
         ven.append(("rodinne-doklady", "Rodinné doklady", "žádný doklad: křestní a oddací listy, parte nebo stránky"
                     " z kroniky, které má rodina doma, jdou přiložit i s obrázkem. Zapisuje se do data/dokumenty.json."))
+
+    from vyzkum import zajimavosti
+    starsi = [n for n in podnety.k_rozvedeni([z[:3] for z in zajimavosti(stav.get("zajimavosti"))])
+              if klic("rozvest", n) not in odmitnuto]
+    if starsi:
+        ven.append(("starsi-zajimavosti", "Starší zajímavosti o známých událostech", f"{len(starsi)} jich jde doplnit o to, co se tehdy"
+                    " dělo v kraji: " + "; ".join(f"{n} [{klic('rozvest', n)}]" for n in starsi[:5])
+                    + (f" a dalších {len(starsi) - 5}" if len(starsi) > 5 else "") + ". Zapisuje se do data/zajimavosti.md."))
     return [n for n in ven if n[0] not in odmitnuto]

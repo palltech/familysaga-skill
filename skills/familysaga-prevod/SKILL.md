@@ -1,6 +1,6 @@
 ---
 name: familysaga-prevod
-description: Převede rodokmen z tabulek, dokumentů, poznámek, fotek papírového stromu nebo souboru GEDCOM do rodinného archivu FamilySaga a pomůže ho doplnit tak, aby appka ukázala všechno, co umí. Použij, když uživatel už rodokmen nebo rodinné podklady má a chce je dostat do FamilySaga, doplnit nebo aktualizovat. Umí také nahrát hotový výzkum z nástroje Rodokmen a navázat bádáním na rodokmen, který už ve FamilySaga je (třeba z GEDCOM). Spouštěcí fráze - „převést rodokmen“, „nahrát do FamilySaga“, „nahraj výzkum do FamilySaga“, „naváž na můj rodokmen ve FamilySaga“, „mám rodokmen v tabulce“, „mám podklady o rodině“.
+description: Převede rodokmen z tabulek, dokumentů, poznámek, fotek papírového stromu nebo souboru GEDCOM do rodinného archivu FamilySaga a pomůže ho doplnit tak, aby appka ukázala všechno, co umí. Použij, když uživatel už rodokmen nebo rodinné podklady má a chce je dostat do FamilySaga, doplnit nebo aktualizovat. Umí také nahrát hotový výzkum z nástroje Rodokmen a navázat bádáním na rodokmen, který už ve FamilySaga je (založený přímo v appce nebo z GEDCOM), a převzít do výzkumu, co rodina v appce změnila. Spouštěcí fráze - „převést rodokmen“, „nahrát do FamilySaga“, „nahraj výzkum do FamilySaga“, „naváž na můj rodokmen ve FamilySaga“, „mám ve FamilySaga základní strom a chci pátrat dál“, „převezmi změny z FamilySaga“, „mám rodokmen v tabulce“, „mám podklady o rodině“.
 ---
 
 # Převod do FamilySaga
@@ -39,12 +39,19 @@ Uloží `appka.md`: co appka ukazuje, jaká data to naplní, přesné tvary úda
 o které tento návod nemluví, pracuj s ní: zjisti, jaká data potřebuje, a nabídni ji uživateli.
 
 Když se popis stáhnout nepodaří, řekni to uživateli a pokračuj podle tohoto návodu.
+
+**Novější verze tohoto skillu.** Stejný příkaz (a při bádání `zmeny.py`) ohlásí `NOVÁ VERZE SKILLU`, když je na GitHubu
+vydaná novější. Řekni to jednou větou a nabídni aktualizaci postupem, který program vypsal. Bez souhlasu nic neměň, pracovat
+jde i se starou. Kdykoli jindy to zjistí `verze.py`. Po aktualizaci zkontroluj i pokyny v projektu bádání (`vyzkum.py . --nabidky`
+ohlásí, když jsou ze starší verze).
+
 Když na počítači chybí Python, vysvětli proč je potřeba, a s jeho souhlasem ho pomoz nainstalovat.
 
 ## „Naváž na můj rodokmen ve FamilySaga“
 
-Uživatel už rodokmen v appce má (nejčastěji nahraný ze souboru GEDCOM z jiného programu) a chce ho rozšířit
-bádáním v matrikách. **Nic nepřevádíš a žádný `rodokmen.json` nevytváříš.** Rodokmen z appky převezmeš do složky
+Uživatel už rodokmen v appce má a chce ho rozšířit bádáním v matrikách. Buď si tam sám založil základní strom
+(po registraci má tři místa a další předky přidává tlačítky), nebo ho nahrál ze souboru GEDCOM z jiného programu.
+Postup je stejný. **Nic nepřevádíš a žádný `rodokmen.json` nevytváříš.** Rodokmen z appky převezmeš do složky
 výzkumu, bádá se nástrojem Rodokmen a výsledky se vracejí do téhož rodokmenu. Nikdo se nezdvojí a co rodina
 v appce opravila, zůstane.
 
@@ -61,6 +68,8 @@ v appce opravila, zůstane.
    co appka má. Když vypíše rozdíly, řekni je uživateli dřív, než cokoli nahraješ.
 3. Když program odmítne, protože ve složce už výzkum je, **nic nemaž a nepřepisuj**. Buď uživatel v té složce
    už bádá (pak se jen nahrává, viz další oddíl), nebo zvolte jinou prázdnou složku.
+   Když program vypíše místa, která ještě nikdo nevyplnil („Otec (doplňte)“), zeptej se na jména a roky a doplň je
+   v `data/osoby.py`; `id` nech a nápovědu v `note` nahraď tím, odkud údaj je.
 4. Řekni lidsky, co se převzalo (kolik předků, generací, pramenů), a že většina údajů je zatím „od rodiny“,
    ne doložená matrikou. Právě to bádání změní.
 5. **Bádání dělá nástroj Rodokmen**, ne ty. Když ho uživatel nemá, pošli ho na návod „Moje první bádání“
@@ -81,6 +90,8 @@ Co při tom musí platit:
 - **Od prvního nahrání výzkumu už appka do tohoto rodokmenu nevezme další soubor GEDCOM.** Řekni to uživateli
   předem: co dál doplní ve svém původním programu, se do FamilySaga samo nedostane. Nové údaje patří do výzkumu
   nebo přímo do appky.
+- **Rodina může v appce dál upravovat a přidávat.** Než začnete bádat a než něco nahraješ, převezmi, co přibylo:
+  oddíl „Změny z appky zpátky do výzkumu“.
 - Úpravy rodiny v appce nahrání nepřepíše. Když výzkum i rodina změní stejný údaj každý jinak, appka ohlásí
   střet a rozhodne správce v záložce Změny.
 - Kdo nemá klíč po ruce: v appce Nastavení, Stažení celého rodokmenu, a pak
@@ -100,10 +111,13 @@ python -I -X utf8 <složka skillu>/tools/vyzkum.py . --rod <označení rodokmenu
    (viz Krok 4). Klíč nikdy nechtěj do rozhovoru.
 2. Pusť příkaz bez `--ano`. Vypíše, co by nahrál. Řekni to uživateli lidsky: kolik předků, generací, zápisů.
 3. Když program hlásí neuložené změny ve výzkumu, řekni to: nahraje se jen to, co nástroj Rodokmen uložil.
-4. Po výslovném souhlasu pusť znovu s `--ano`. Odpověď appky přelož (co se nahrálo, případné střety)
+4. Když vypíše **ZMĚNY Z APPKY**, nejdřív je převezmi (další oddíl). Když by se nahráním něco ztratilo nebo
+   zdvojilo, program do té doby nic nepošle.
+5. Po výslovném souhlasu pusť znovu s `--ano`. Odpověď appky přelož (co se nahrálo, případné střety)
    a pošli uživatele se podívat.
 
 Předky, zápisy a data ve výzkumu sám neměň a nedoplňuj: na další pátrání a opravy je nástroj Rodokmen.
+Výjimka jsou změny, které přišly z appky.
 Po každém dalším pátrání stačí příkaz pustit znovu, appka pozná, co je nové.
 
 **Zajímavosti, příběh rodu a obrázky k nim ale hlídáš i tady** (oddíl „Příběhy, zajímavosti a příběh rodu“).
@@ -132,6 +146,83 @@ který program u nabídky uvádí, ve stejném tvaru jako záznamy, které tam u
 a nabídni nahrání. Co uživatel odmítne, zapiš (Krok 5, „Odmítnuté nabídky“).
 Chybějící narození, sňatky, povolání a předky tu nenabízej, to je práce bádání. `familysaga.py chybi` tady
 nepouštěj, potřebuje `rodokmen.json`; obce bez erbu vypíše program po nahrání sám.
+
+### Změny z appky zpátky do výzkumu
+
+Rodina v appce opravuje údaje a přidává příbuzné. Výzkum o tom sám neví, a kdo bádá nad starým stavem, hledá
+špatného člověka nebo dohledává to, co už teta doplnila. Proto **na začátku každého sezení ve složce výzkumu
+a před každým nahráním** pusť:
+
+```
+python -I -X utf8 <složka skillu>/tools/zmeny.py . --rod <označení rodokmenu>
+```
+
+Nic nemění, jen vypíše, co v appce přibylo od minula, kam to ve výzkumu patří a přesnou hodnotu. Čte jen změny,
+které v appce platí; návrhy rodiny, které správce ještě neschválil, v nich nejsou. Když vypíše „žádné nové změny“, pokračuj.
+
+1. Řekni uživateli lidsky, co rodina změnila a kdo („Teta Marie opravila rok narození Josefa na 1887.“).
+2. Zapiš změny do `data/` tam, kam program ukazuje, a **přesně tak, jak je vypsal** (stejný text i pořadí). Nová osoba
+   má hotový záznam i se svým `id`, to nikdy nevynech ani neměň. Přímý předek patří do `P` pod své číslo, ostatní do `SIDE`.
+3. **Co odporuje matrice nebo výzkumu, nepřepisuj potichu.** Ukaž uživateli obě hodnoty a z čeho jsou. Když platí
+   výzkum, nech ho, důvod napiš do poznámky u osoby a uživatel úpravu v appce vrátí (záložka Změny, Historie).
+4. Když program píše **POZOR**, stojí nová osoba z appky na místě, kde má výzkum někoho jiného. Nejčastěji je to
+   tentýž člověk, kterého rodina doplnila a bádání našlo zároveň: pak dostane záznam ve výzkumu `id` z appky.
+   Jestli je to on, potvrdí uživatel.
+5. Výzkum ulož (commit, když je v gitu), pusť příkaz znovu a zkontroluj, že už nic nechybí. Potom převzetí potvrď
+   příkazem s `--prevzato`, který program vypsal, a soubor `data/appka.json` taky ulož.
+
+Teprve potom bádej nebo nahrávej. Když se změny zjistit nepodaří (appka neodpovídá, chybí klíč), řekni to.
+
+### Pokyny pro FamilySaga přímo v projektu bádání
+
+Bádání řídí nástroj Rodokmen a tenhle návod se při něm sám nenačte. Co od něj FamilySaga potřebuje, se proto vkládá do
+`CLAUDE.md` projektu. Teď jsou to podněty na zajímavosti, doporučení z praxe
+(archivy, hledání, vedení práce) a hlídání, že appka a výzkum mají totéž; další přibudou.
+
+```
+python -I -X utf8 <složka skillu>/tools/nastav_projekt.py . --rod <označení rodokmenu>
+```
+
+- **Poprvé jen s výslovným souhlasem.** Nabídni to, když program (`vyzkum.py`, NABÍDKY) hlásí, že pokyny chybí: „Do pokynů
+  projektu přidám oddíl, ať vám AI při bádání nabízí příběhy pro FamilySaga. Jde to kdykoli odebrat. Mám?“
+  Odmítnutí zapiš (Krok 5, „Odmítnuté nabídky“, klíč `pokyny-v-projektu`).
+- **Potom je drž aktuální.** Když program hlásí, že jsou ze starší verze, pusť příkaz znovu a řekni, co přibylo.
+- Cizí text v `CLAUDE.md` zůstane. Smazat oddíl jde parametrem `--odebrat`. Když `CLAUDE.md` chybí, program nic
+  nezapíše, nejdřív ho musí založit nástroj Rodokmen (`novy_projekt.py`).
+- Oddíl čte Claude Code. Codex čte `AGENTS.md`, tam ho tenhle program nevkládá.
+- `--hlidac-zajimavosti` navíc zapne připomínku v nastavení projektu (`.claude/settings.json`): když přibyl deník a žádný
+  podnět, jednou za sezení ti to připomene. Zeptej se na ni zvlášť, je to program, který se pouští sám. Vypne ji `--bez-hlidace`.
+- Změněné soubory patří do uloženého výzkumu (commit).
+
+### Podněty z bádání: udělej z nich zajímavosti
+
+Bádání podněty jen sbírá: nabídne je uživateli a schválené zapíše do `data/podnety.md`. **Zpracovat je máš ty.**
+Do appky se podnět sám nedostane, jen hotová zajímavost. Čekající vypíše:
+
+```
+python -I -X utf8 <složka skillu>/tools/podnety.py .
+```
+
+Podívej se tam na začátku sezení a před nahráním. Nabídni **jeden, nejvýš dva** najednou: „Z bádání tu čeká hladomor
+v Litomyšli roku 1805. Mám dohledat, co se tehdy v kraji dělo, a sepsat to do Kroniky?“ Potom:
+
+1. **Obecnou událost dohledej na internetu** (hladomor, epidemie, válka, vojsko ve městě, požár, zrušení roboty): příčiny,
+   průběh, co znamenala pro ten kraj a pro řemeslo předka, co po ní zůstalo. U věci čistě rodinné není co hledat, stačí zápisy.
+   - Hledej jen událost, místo a rok. **Jména a údaje rodiny do vyhledávače nepiš.**
+   - Otevři samotné stránky, nejlíp město, muzeum, archiv nebo odbornou práci. Souhrn od AI ve vyhledávači je vodítko, ne
+     zdroj. Čísla a tvrzení o tom konkrétním městě ověř ve dvou nezávislých zdrojích, jinak napiš, kdo to uvádí.
+   - Co má být „v matrikách“, ber jen z výzkumu, ne z internetu.
+   - Když nic spolehlivého nenajdeš, řekni to a nevymýšlej. Piš vlastními slovy, neopisuj.
+2. **Sepiš zajímavost** do `data/zajimavosti.md` (tvar a délka v oddílu „Příběhy, zajímavosti a příběh rodu“, u události
+   klidně o odstavec víc). Nejdřív co se stalo předkům podle zápisů, potom co se dělo kolem. Musí být poznat, co je o rodině
+   a co obecně, a jestli se událost rodiny dotkla. Když podnět rozvádí zajímavost, která už existuje, doplň tu.
+   Do `*Podklady:*` dej zvlášť zápisy a zvlášť „Z vnějších zdrojů, neověřeno v matrikách:“ s názvem a adresou stránky.
+3. **Ukaž text uživateli.** Když ho schválí, podnět vyřiď:
+   `podnety.py . --hotovo "<název>" --jako zajimavost`. Když o něj nestojí, `--jako smazano`. Bez jeho slova nemaž.
+4. Ulož výzkum (commit) a nabídni nahrání.
+
+**Starší zajímavosti** o známých událostech, které zatím stojí jen na matrikách, vypíše program v NABÍDKÁCH. Nabídni jejich
+doplnění stejným postupem, taky po jedné.
 
 Zbytek tohoto návodu je pro všechny ostatní podklady.
 
@@ -188,24 +279,24 @@ dělá pomocný program.
       "pohlavi": "M",
       "roky": "1890-1962",
       "stav": "fam",
-      "fakta": ["* 12. 3. 1890 Lipnice čp. 14", "× 5. 2. 1919 Lipnice, Anna Dvořáková", "† 3. 11. 1962 Humpolec", "kovář v Lipnici"],
+      "fakta": ["* 12. 3. 1890 Lhota čp. 14", "× 5. 2. 1919 Lhota, Anna Dvořáková", "† 3. 11. 1962 Litomyšl", "kovář ve Lhotě"],
       "sourozenci": ["Josef Novák (1888-1915)"],
       "poznamka": "Z křestního listu (opis 1938) a podle tabulky tety Marie.",
       "doklady": ["krestni_list_frantisek_novak_1890"]
     }
   ],
-  "rody": [{"predek": "frantisek-novak-1890", "nazev": "Novákové", "popis": "Kováři z Lipnice."}],
-  "mista": [{"nazev": "Lipnice", "lat": 49.6131, "lon": 15.4114}],
-  "stavby": [{"nazev": "Dům čp. 14 v Lipnici", "druh": "dum", "lat": 49.61312, "lon": 15.41201, "re": "Lipnic\\w* čp\\. 14\\b", "popis": "Číslo domu se od roku 1890 nezměnilo."}],
+  "rody": [{"predek": "frantisek-novak-1890", "nazev": "Novákové", "popis": "Kováři ze Lhoty."}],
+  "mista": [{"nazev": "Lhota", "lat": 49.8501, "lon": 16.3302}],
+  "stavby": [{"nazev": "Dům čp. 14 ve Lhotě", "druh": "dum", "lat": 49.85012, "lon": 16.33041, "re": "Lhot\\w* čp\\. 14\\b", "popis": "Číslo domu se od roku 1890 nezměnilo."}],
   "doklady": [{
     "klic": "krestni_list_frantisek_novak_1890",
     "nazev": "Křestní list Františka Nováka",
-    "popis": "nar. 12. 3. 1890 v Lipnici čp. 14",
-    "shrnuti": "Opis z roku 1938, farní úřad Lipnice. Otec Václav Novák, kovář v Lipnici čp. 14.",
+    "popis": "nar. 12. 3. 1890 ve Lhotě čp. 14",
+    "shrnuti": "Opis z roku 1938, farní úřad Lhota. Otec Václav Novák, kovář ve Lhotě čp. 14.",
     "original": "doslovný přepis, když jde přečíst",
     "obrazek": "skeny/krestni-list-frantisek.jpg"
   }],
-  "zajimavosti": [{"nazev": "Kovárna v Lipnici", "text": "...", "podklady": "Vyprávění tety Marie, 2024."}]
+  "zajimavosti": [{"nazev": "Kovárna ve Lhotě", "text": "...", "podklady": "Vyprávění tety Marie, 2024."}]
 }
 ```
 
@@ -213,6 +304,10 @@ Pravidla:
 
 - **`rod`** je označení rodokmenu z adresy appky: `familysaga.eu/rod/<označení>`. Zeptej se uživatele, až bude
   potřeba nahrávat.
+- **Uživatel už v appce něco vyplnil?** Zeptej se dřív, než přidělíš id. Nevyplněná místa po registraci
+  („Otec (doplňte)“) první nahrání samo nahradí. Když tam ale už doplnil sebe a rodiče, dej jim id `k1` (výchozí
+  osoba), `k2` (otec) a `k3` (matka), jinak by byli ve stromu dvakrát. Když tam má i další předky, převod nedělej:
+  rodokmen převezmi (oddíl „Naváž na můj rodokmen ve FamilySaga“) a podklady doplň do něj.
 - **`id` osoby je navždy.** Přiděl ho jednou (jméno, příjmení a rok bez diakritiky) a už ho neměň, ani když
   se opraví jméno nebo rok. Podle něj appka pozná stejného člověka při dalším nahrání. Než přidáš osobu,
   podívej se, jestli už v souboru není.
@@ -296,8 +391,8 @@ a co s nimi jde udělat. Nejsou to chyby. Jsou to dobré nápady, které by uži
 - Řekni ho lidsky a konkrétně, se jmény a čísly, a hned s nabídkou:
   „Všiml jsem si, že rod Nováků má už pět generací po sobě, od Václava až k vám. To je dost na souvislý
   příběh rodu, ne jen jednotlivé údaje. Mám ho sepsat?“
-  „Všiml jsem si, že máte v rodokmenu obec Lipnice, ale chybí u ní poloha, takže appka neukáže její erb.
-  Je to Lipnice nad Sázavou u Humpolce? Doplním ji.“
+  „Všiml jsem si, že máte v rodokmenu obec Lhota, ale chybí u ní poloha, takže appka neukáže její erb.
+  Je to Lhota u Litomyšle? Doplním ji.“
 - Vlastní postřehy jsou vítané. Když při čtení podkladů uvidíš něco zajímavého (stejné jméno po generace,
   rodina se stěhovala, dva bratři si vzali dvě sestry, někdo se dožil vysokého věku), řekni to stejně.
   Jen si nic nedomýšlej: postřeh musí být vidět v datech.
@@ -308,7 +403,7 @@ a co s nimi jde udělat. Nejsou to chyby. Jsou to dobré nápady, které by uži
 
 **Co na první pohled vidět není**, připomínej průběžně, po jedné věci, když se to hodí:
 
-- **Erby obcí a mapa.** „Když upřesníme, kde přesně Lipnice leží, appka u rodu ukáže erb obce a místo na mapě.“
+- **Erby obcí a mapa.** „Když upřesníme, kde přesně Lhota leží, appka u rodu ukáže erb obce a místo na mapě.“
   Polohu obce navrhni sám, ale u jmen, kterých je víc (Lhota, Petrovice, Nová Ves), se vždy zeptej na okres
   nebo nejbližší město. Nejistou polohu nech potvrdit.
 - **Rody.** Čtyři až osm linií pradědečků a prababiček může dostat jméno a krátký popis (odkud byli, čím se živili).
@@ -352,7 +447,8 @@ uživatel sám nepomyslí. Proto to hlídáš ty, při převodu i při bádání
 **Co s tím uděláš, pokaždé stejně:**
 
 1. Řekni to hned jednou větou a nabídni zápis: „Tohle je zajímavost do Kroniky: Josef vedl s obcí
-   spor o vodu na mlýn. Mám ji sepsat?“ Při bádání nástrojem Rodokmen se neptej a zapiš rovnou, tam to tak má být.
+   spor o vodu na mlýn. Mám ji sepsat?“ Při bádání nástrojem Rodokmen jde schválený nápad nejdřív
+   do `data/podnety.md` (oddíl „Podněty z bádání“).
 2. Sepiš ji: nadpis do šesti slov, který říká pointu („Mlynář vyhrál spor o vodu“), pak tři až osm vět
    obyčejnou češtinou. Jména celá, roky a místa přesně, ať appka pozná, koho se příběh týká a kam ho zařadit.
 3. Připiš **podklady**: z čeho to víš (zápis, doklad, kdo to řekl) a co je jisté a co jen odvozené.
@@ -485,6 +581,7 @@ nepřepíše: appka ohlásí střet a rozhodne správce v záložce Změny. Vysv
 - Nevymýšlej data, místa, povolání ani příbuzenské vazby. „Asi“ piš jen tam, kde to říkají podklady.
 - Nespojuj dva lidi stejného jména bez důkazu. Zeptej se.
 - Neoznačuj rodinné údaje jako doložené matrikou.
+- Nebádej a nenahrávej nad starým stavem: nejdřív změny z appky (`zmeny.py`), potom všechno ostatní.
 - Nenahrávej bez výslovného souhlasu a nikdy do jiného rodokmenu, než uživatel řekl.
 - Pomocné soubory (kontrolní součty, výpisy, zálohy, zkušební skripty) si nech uvnitř složky, kterou uživatel
   pro výzkum nebo převod určil, nejlíp v její podsložce `pracovni/`. O složku výš ani jinam do jeho počítače

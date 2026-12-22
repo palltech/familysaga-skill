@@ -19,8 +19,17 @@ a překlady i příběhy. Otevřete v AI složku s výzkumem a napište: `Nahraj
 **Máte rodokmen ve FamilySaga (třeba z jiného programu přes GEDCOM) a chcete pátrat dál?** Otevřete v AI
 prázdnou složku a napište: `Naváž na můj rodokmen ve FamilySaga.` Rodokmen se převezme do složky pro bádání
 a nové nálezy se pak vracejí do téhož rodokmenu. Nikdo se nezdvojí a co rodina v appce opravila, zůstane.
+Stačí i základní strom, který jste si v appce založili sami.
 
-Nic si nedomýšlí a nehledá v archivech. Na pátrání v matrikách je nástroj
+**Bádáte dál a rodina mezitím appku doplňuje?** Nástroj stáhne změny z appky zpátky do výzkumu, takže se nic
+neztratí ani nepřepíše. Napište: `Stáhni změny z FamilySaga do výzkumu.`
+
+**Chcete z bádání i zajímavosti pro rodinu?** S vaším souhlasem přidá do složky s výzkumem krátké pokyny
+(do souboru `CLAUDE.md`). AI vám pak při bádání nabízí podněty a ty, které schválíte, si nástroj převezme a udělá z nich
+zajímavosti. U známých událostí, třeba hladomoru nebo epidemie, k nim dohledá souvislosti na internetu a uvede zdroje.
+Napište: `Nastav můj výzkum pro FamilySaga.`
+
+Nic si nedomýšlí a předky v archivech nehledá. Na pátrání v matrikách je nástroj
 [Rodokmen](https://github.com/sarsonj/rodokmen-skill).
 
 ## Co potřebujete
@@ -45,6 +54,22 @@ Nic si nedomýšlí a nehledá v archivech. Na pátrání v matrikách je nástr
 ```
 Pomoz mi přidat do tohoto projektu nástroj Převod do FamilySaga z https://github.com/palltech/familysaga-prevod. Zkopíruj z repozitáře celou složku skills/familysaga-prevod včetně podsložek do .agents/skills/familysaga-prevod v tomto projektu. Nic nepřepisuj. Ověř, že tam je soubor SKILL.md a složka tools. Kromě stažení nic nespouštěj. Napiš mi česky, jestli se to podařilo.
 ```
+
+## Aktualizace
+
+Když vyjde novější verze, nástroj to na začátku práce sám ohlásí a poradí, co udělat. Sám se nikdy nemění.
+Verze 1.0.0 to ještě neuměla, tu aktualizujte ručně.
+
+**Claude Code** - v terminálu zadejte postupně dva příkazy a Claude Code znovu spusťte:
+
+```
+claude plugin marketplace update familysaga-prevod
+```
+```
+claude plugin update familysaga-prevod@familysaga-prevod
+```
+
+**Codex nebo jiná AI** - napište: `Nahraď složku .agents/skills/familysaga-prevod novou verzí z https://github.com/palltech/familysaga-prevod, složka skills/familysaga-prevod.`
 
 ## Použití
 
