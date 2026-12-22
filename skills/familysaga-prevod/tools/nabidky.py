@@ -124,10 +124,11 @@ def nabidky_vyzkumu(stav, lide, odmitnuto=()):
                     " z kroniky, které má rodina doma, jdou přiložit i s obrázkem. Zapisuje se do data/dokumenty.json."))
 
     from vyzkum import zajimavosti
-    starsi = [n for n in podnety.k_rozvedeni([z[:3] for z in zajimavosti(stav.get("zajimavosti"))])
+    starsi = [(n, druh) for n, druh in podnety.k_rozvedeni([z[:3] for z in zajimavosti(stav.get("zajimavosti"))])
               if klic("rozvest", n) not in odmitnuto]
     if starsi:
-        ven.append(("starsi-zajimavosti", "Starší zajímavosti o známých událostech", f"{len(starsi)} jich jde doplnit o to, co se tehdy"
-                    " dělo v kraji: " + "; ".join(f"{n} [{klic('rozvest', n)}]" for n in starsi[:5])
-                    + (f" a dalších {len(starsi) - 5}" if len(starsi) > 5 else "") + ". Zapisuje se do data/zajimavosti.md."))
+        ven.append(("starsi-zajimavosti", "Starší zajímavosti k doplnění z internetu", f"{len(starsi)} jich možná jde doplnit o to, co se tehdy"
+                    " dělo nebo jak se tehdy žilo. Hrubý výběr podle slov, přečti je a nabídni jen ty, kde to dává smysl: "
+                    + "; ".join(f"{n} ({druh}) [{klic('rozvest', n)}]" for n, druh in starsi)
+                    + ". Zapisuje se do data/zajimavosti.md."))
     return [n for n in ven if n[0] not in odmitnuto]

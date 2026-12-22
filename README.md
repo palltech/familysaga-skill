@@ -26,7 +26,8 @@ neztratí ani nepřepíše. Napište: `Stáhni změny z FamilySaga do výzkumu.`
 
 **Chcete z bádání i zajímavosti pro rodinu?** S vaším souhlasem přidá do složky s výzkumem krátké pokyny
 (do souboru `CLAUDE.md`). AI vám pak při bádání nabízí podněty a ty, které schválíte, si nástroj převezme a udělá z nich
-zajímavosti. U známých událostí, třeba hladomoru nebo epidemie, k nim dohledá souvislosti na internetu a uvede zdroje.
+zajímavosti. U známých událostí, řemesel, staveb a dobových zvyků k nim dohledá souvislosti na internetu a uvede zdroje. Stejně umí
+doplnit i zajímavosti, které už máte. Každý text vám nejdřív ukáže.
 Napište: `Nastav můj výzkum pro FamilySaga.`
 
 Nic si nedomýšlí a předky v archivech nehledá. Na pátrání v matrikách je nástroj

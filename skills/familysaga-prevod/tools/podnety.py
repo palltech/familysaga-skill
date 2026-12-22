@@ -26,7 +26,18 @@ STARSI = re.compile(r"^[ \t]*\*Podnět pro FamilySaga[^*\n]*:?\*:?[^\n]*(?:\n(?!
 # Obecné události, ke kterým se dá najít souvislost i mimo matriky.
 UDALOST = re.compile(r"\b(hladomor|hladov|epidemi|choler|mor(?:u|em|ová|ové)?\b|neštovic|tyf|červenk|úplavic|chřipk|válk|válečn"
                      r"|vojsk|voják|vojác|lazaret|požár|povod[eň]|neúrod|drahot|revolu|toleranč|žebr|robot)", re.I)
+# Řemesla, stavby a zvyky se hledají jen v nadpisu: v textu je řemeslo skoro u každého předka.
+TEMATA = (
+    ("řemeslo", re.compile(r"\b(soukeni|soukení|postřihač|tkad|tkalc|barvíř|mlynář|mlýn|kovář|kovárn|švec|ševc|obuvn|krejč|zední|tesař|truhlář"
+                           r"|hrnčíř|bednář|kolář|řezní|řeznic|pekař|sklář|sklárn|havíř|horní[kc]|forman|hostinsk|hospod|pivovar|kantor|rychtář"
+                           r"|konšel|hrobní|hrobař|porodní b|pasák|ovčák|myslive|vorař|uhlíř|cech)", re.I)),
+    ("stavba", re.compile(r"\b(kostel(?!ní[kc])|hřbitov|hrad(?:u|em|ě|y)?\b|zám(?:ek|k)|klášter|kapl|far[auy]\b|škol|špitál|nádraží|železnic)", re.I)),
+    ("zvyk nebo právo", re.compile(r"\b(evangel|protestant|židov|nepomu|svatořeč|pou[tť]|masopust|posvícen|věno|výmin|výměn[ek]"
+                                   r"|nezletil|překážk|příbuzenstv|poddan|vyvaz|rukuj|odvod|konskrip)", re.I)))
 VNEJSI = "z vnějších zdrojů"
+# Odkaz jinam než na snímek v archivu = zajímavost už vnější zdroj má.
+ODKAZ = re.compile(r"https?://([^/\s)]+)")
+ARCHIV = re.compile(r"archiv|portafontium|ebadatelna|badatelna|actapublica|soapraha|aron|vademecum|familysearch|matricula|cuzk", re.I)
 
 
 def bez_podnetu(text):
@@ -51,10 +62,21 @@ def cekajici(podnety, zajimavosti):
 
 
 def k_rozvedeni(seznam):
-    """Starší zajímavosti o obecné události bez vnějších zdrojů. seznam = [(nadpis, text, podklady)]; nadpis má přednost."""
-    v = [(0 if UDALOST.search(n) else 1, i, n) for i, (n, t, p) in enumerate(seznam)
-         if VNEJSI not in f"{t} {p}".lower() and UDALOST.search(f"{n} {t}")]
-    return [n for _, _, n in sorted(v)]
+    """Starší zajímavosti bez vnějších zdrojů, ke kterým by se něco mohlo najít: [(nadpis, druh)].
+    seznam = [(nadpis, text, podklady)]. Je to hrubý výběr podle slov, rozhoduje ten, kdo text přečte."""
+    v = []
+    for i, (n, t, p) in enumerate(seznam):
+        vse = f"{t} {p}"
+        if VNEJSI in vse.lower() or any(not ARCHIV.search(h) for h in ODKAZ.findall(vse)):
+            continue
+        tema = next((d for d, vzor in TEMATA if vzor.search(n)), None)
+        if UDALOST.search(n):
+            v.append((0, i, n, "událost"))
+        elif tema:
+            v.append((1, i, n, tema))
+        elif UDALOST.search(t):
+            v.append((2, i, n, "událost v textu"))
+    return [(n, druh) for _, _, n, druh in sorted(v)]
 
 
 def vyrid(podnety, zajimavosti, nazev, jako, dnes):

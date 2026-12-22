@@ -206,7 +206,7 @@ python -I -X utf8 <složka skillu>/tools/podnety.py .
 Podívej se tam na začátku sezení a před nahráním. Nabídni **jeden, nejvýš dva** najednou: „Z bádání tu čeká hladomor
 v Litomyšli roku 1805. Mám dohledat, co se tehdy v kraji dělo, a sepsat to do Kroniky?“ Potom:
 
-1. **Obecnou událost dohledej na internetu** (hladomor, epidemie, válka, vojsko ve městě, požár, zrušení roboty): příčiny,
+1. **Obecnou událost dohledej na internetu** (hladomor, epidemie, válka, vojsko ve městě, požár, zrušení roboty; stejně i řemeslo, stavbu nebo zvyk): příčiny,
    průběh, co znamenala pro ten kraj a pro řemeslo předka, co po ní zůstalo. U věci čistě rodinné není co hledat, stačí zápisy.
    - Hledej jen událost, místo a rok. **Jména a údaje rodiny do vyhledávače nepiš.**
    - Otevři samotné stránky, nejlíp město, muzeum, archiv nebo odbornou práci. Souhrn od AI ve vyhledávači je vodítko, ne
@@ -221,8 +221,17 @@ v Litomyšli roku 1805. Mám dohledat, co se tehdy v kraji dělo, a sepsat to do
    `podnety.py . --hotovo "<název>" --jako zajimavost`. Když o něj nestojí, `--jako smazano`. Bez jeho slova nemaž.
 4. Ulož výzkum (commit) a nabídni nahrání.
 
-**Starší zajímavosti** o známých událostech, které zatím stojí jen na matrikách, vypíše program v NABÍDKÁCH. Nabídni jejich
-doplnění stejným postupem, taky po jedné.
+**Starší zajímavosti**, které zatím stojí jen na matrikách, vypíše program v NABÍDKÁCH. Vybírá je podle slov, takže některé
+přehlédne a jiné navrhne zbytečně. Přečti je, projdi i ostatní nadpisy v `data/zajimavosti.md` a vyber ty, kde by čtenář chtěl vědět víc:
+
+- **událost** (epidemie, válka, požár): co se dělo a jak to zasáhlo kraj;
+- **řemeslo**: jak se tehdy dělalo, jaké mělo cechy a odbyt, čím bylo to město známé;
+- **stavba** (kostel, hrad, mlýn, škola): co je na ní zvláštní, jestli stojí dodnes;
+- **zvyk nebo právo**: proč se dávalo tohle jméno, kdy směli evangelíci mít kostel, kdy byl člověk zletilý.
+
+Rodinné příběhy (svatby, spletená jména, podpisy) nech být, dohledat k nim není co. Řekni uživateli jednou větou, které bys doplnil
+a proč, a začni jednou. Postup je stejný jako u podnětů: nejdřív rodina, potom doba, zdroje do podkladů a text ke schválení.
+Dopsaná část má něco vysvětlit, ne jen prodloužit. Když se nenajde nic, co patří k tomu místu nebo řemeslu, nech zajímavost, jak je.
 
 Zbytek tohoto návodu je pro všechny ostatní podklady.
 
