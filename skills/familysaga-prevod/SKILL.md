@@ -458,7 +458,7 @@ uživatel sám nepomyslí. Proto to hlídáš ty, při převodu i při bádání
 1. Řekni to hned jednou větou a nabídni zápis: „Tohle je zajímavost do Kroniky: Josef vedl s obcí
    spor o vodu na mlýn. Mám ji sepsat?“ Při bádání nástrojem Rodokmen jde schválený nápad nejdřív
    do `data/podnety.md` (oddíl „Podněty z bádání“).
-2. Sepiš ji: nadpis do šesti slov, který říká pointu („Mlynář vyhrál spor o vodu“), pak tři až osm vět
+2. Ověř, že tam ještě není a že tam patří (oddíl „Než zajímavost zapíšeš“). Pak ji sepiš: nadpis do šesti slov, který říká pointu („Mlynář vyhrál spor o vodu“), pak tři až osm vět
    obyčejnou češtinou. Jména celá, roky a místa přesně, ať appka pozná, koho se příběh týká a kam ho zařadit.
 3. Připiš **podklady**: z čeho to víš (zápis, doklad, kdo to řekl) a co je jisté a co jen odvozené.
 4. Nabídni **obrázek** (níž).
@@ -484,6 +484,45 @@ dopsat.
   (oddíl „Obrázek k příběhu“). Úvod: pole `pribeh.obrazek`, při bádání řádek `obrazek:` v hlavičce `data/pribeh.md`;
   kapitola: řádek `*Obrázek:* kostel-3` (kresba, `žádný` nebo cesta `obrazky/...`) hned pod jejím nadpisem.
 - Když příběh nebo zajímavost už existuje a přibylo něco nového, **dopiš ji**, nezakládej druhou.
+
+### Než zajímavost zapíšeš: patří tam, a není tam už?
+
+Zajímavosti přibývají po jedné a po čase se opakují. Proto před každým zápisem:
+
+1. **Hledej, jestli už tam není.** Projdi stávající nadpisy a vyhledej v textech jméno předka, číslo domu, událost i jev
+   (plnoletost, odhadovaný věk, křížky místo podpisu). Když najdeš totéž, doplň starou zajímavost.
+   - Stejný člověk a stejný příběh, stejný dům nebo stejná událost = jedna zajímavost.
+   - Stejný jev u víc předků = jedna společná s odrážkami („Věk v matrikách byl často odhad“), ne pět malých.
+   - Tentýž výklad doby (kdy byl člověk plnoletý, co byl půlník) patří na jedno místo, jinde stačí půl věty.
+2. **Je o přímých předcích, nebo o době a místě, kde žili?** Svatby a osudy sourozenců, jejich dětí a příbuzných druhé
+   manželky samostatnou zajímavost nedostanou. Do příběhu předka patří, jen když ho opravdu posouvají.
+3. **Má pointu pro rodinu?** Zkus ji říct jednou větou. Kde jsme co hledali a nenašli, jak dobře si kdo pamatoval rok
+   nebo jméno svědka, o kterém nic nevíme, to je poznámka z bádání a patří do deníku.
+
+### Jak zajímavost napsat
+
+- **Začni lidmi a událostí**, ne výčtem příbuzenství. Kdo je to pro dnešní rodinu, řekni jednou, krátce.
+- **Drž pořadí v čase.** Když musíš skočit zpátky, udělej nový odstavec.
+- Jedna věta, jedna myšlenka. Z každého „on“ a „jeho“ musí být jasné, o kom je řeč.
+- Pozor na souhrnné věty („jejich vnoučata“, „všichni tři“): ověř, že platí pro každého jmenovaného.
+- **Věky, odstupy a roky spočítej z dat**, neopisuj je z jiného textu. Rok svatby ber u té dvojice, o které píšeš.
+- Do textu nepatří čísla snímků, zkratky archivů, čísla osob, postup hledání, spory o čtení ani zmínky o AI.
+  To všechno jde do podkladů, nejisté v textu stačí označit „nejspíš“.
+- Nadpis musí sedět na text. Když se text změní, přečti znovu i nadpis.
+- **Podklady vždy řádkem `*Podklady:*`** s hvězdičkami. Jiné slovo („Zdroj:“) appka ukáže jako součást příběhu.
+  Všechno za ním až po další `## ` bere appka jako podklady, takže odrážka připsaná pod ně se čtenáři neukáže.
+  Každá nová věc potřebuje vlastní nadpis, nebo patří do textu nad podklady.
+
+### Úklid zajímavostí
+
+Nabídni ho, když jich přibylo asi dvacet, před větším nahráním nebo když uživatel řekne, že se to špatně čte:
+
+1. Přečti **všechny** najednou, ne jen nové. Opakování jinak nepoznáš.
+2. Styl oprav rovnou. Vyřazení a sloučení **jen navrhni** se seznamem a důvodem ve třech skupinách: mimo přímé předky,
+   opakuje se jinde, jen poznámka z bádání. Proveď je, až uživatel souhlasí.
+3. Při slučování přenes do výsledku všechna fakta i podklady obou a oprav odkazy na zrušené nadpisy („viz ...“).
+4. Co je v textu „nejspíš“, porovnej s dnešním stavem rodokmenu. Mezitím se to mohlo potvrdit nebo vyvrátit.
+5. Chybu ve faktech, na kterou při čtení narazíš, řekni zvlášť, neschovávej ji mezi úpravy stylu.
 
 ### Obrázek k příběhu
 
