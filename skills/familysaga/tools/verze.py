@@ -14,8 +14,8 @@ for _s in (sys.stdout, sys.stderr):
         _s.reconfigure(encoding="utf-8", errors="replace")
 
 SKILL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-REPO = "https://github.com/palltech/familysaga-prevod"
-URL = "https://raw.githubusercontent.com/palltech/familysaga-prevod/main/.claude-plugin/plugin.json"
+REPO = "https://github.com/palltech/familysaga-skill"
+URL = "https://raw.githubusercontent.com/palltech/familysaga-skill/main/.claude-plugin/plugin.json"
 PAMET = os.path.join(os.environ.get("LOCALAPPDATA") or os.path.join(os.path.expanduser("~"), ".cache"), "familysaga_verze.json")
 DEN = 24 * 3600
 
@@ -44,7 +44,7 @@ def vydana():
     except (OSError, ValueError, KeyError, TypeError):
         pass
     try:
-        with urllib.request.urlopen(urllib.request.Request(URL, headers={"User-Agent": "familysaga-prevod"}), timeout=5) as r:
+        with urllib.request.urlopen(urllib.request.Request(URL, headers={"User-Agent": "familysaga"}), timeout=5) as r:
             v = json.loads(r.read().decode("utf-8")).get("version")
     except Exception:
         v = None
@@ -62,11 +62,11 @@ def zprava(mam, nova, slozka=SKILL):
     if not cislo(mam) or not cislo(nova) or cislo(nova) <= cislo(mam):
         return None
     if "plugins" in os.path.normpath(slozka).split(os.sep):
-        jak = ("v terminálu postupně `claude plugin marketplace update familysaga-prevod` a"
-               " `claude plugin update familysaga-prevod@familysaga-prevod`, potom Claude Code znovu spustit."
+        jak = ("v terminálu postupně `claude plugin marketplace update familysaga` a"
+               " `claude plugin update familysaga@familysaga`, potom Claude Code znovu spustit."
                " Když příkaz claude nejde, totéž je v Claude Code pod /plugin")
     else:
-        jak = f"se souhlasem uživatele nahraď složku {slozka} složkou skills/familysaga-prevod z {REPO}"
+        jak = f"se souhlasem uživatele nahraď složku {slozka} složkou skills/familysaga z {REPO}"
     return (f"NOVÁ VERZE SKILLU: vyšla {nova}, tady je {mam}. Řekni to uživateli jednou větou a nabídni aktualizaci: {jak}."
             " Bez jeho souhlasu nic neaktualizuj, dnes jde pracovat i se starou.")
 

@@ -94,7 +94,7 @@ def stahni(url, klic, rod, od):
     adresa = f"{url}/api/rody/{rod}/zmeny/pro-vyzkum"
     if od:
         adresa += "?od=" + urllib.parse.quote(od)
-    pozadavek = urllib.request.Request(adresa, headers={"Authorization": f"Bearer {klic}", "User-Agent": "familysaga-prevod"})
+    pozadavek = urllib.request.Request(adresa, headers={"Authorization": f"Bearer {klic}", "User-Agent": "familysaga"})
     try:
         with urllib.request.urlopen(pozadavek, timeout=60) as odpoved:
             return json.loads(odpoved.read().decode("utf-8"))

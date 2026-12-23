@@ -362,7 +362,7 @@ def kresby_appky(url, slozky=()):
 def _kresby_appky(url, slozky):
     if url:
         try:
-            pozadavek = urllib.request.Request(f"{url}/api/pro-ai", headers={"User-Agent": "familysaga-prevod"})
+            pozadavek = urllib.request.Request(f"{url}/api/pro-ai", headers={"User-Agent": "familysaga"})
             with urllib.request.urlopen(pozadavek, timeout=20) as o:
                 kresby = kresby_z_textu(o.read().decode("utf-8", "replace"))
             if kresby:
@@ -783,7 +783,7 @@ def nahraj(slozka, rod_id, url, klic, popis, zdroj):
     with open(balik, "rb") as data:
         pozadavek = urllib.request.Request(adresa, data=data, method="POST", headers={
             "Authorization": f"Bearer {klic}", "Content-Type": "application/zip", "Content-Length": str(velikost),
-            "User-Agent": "familysaga-prevod"})
+            "User-Agent": "familysaga"})
         try:
             with urllib.request.urlopen(pozadavek, timeout=300) as odpoved:
                 vysledek, ok = json.loads(odpoved.read().decode("utf-8")), True

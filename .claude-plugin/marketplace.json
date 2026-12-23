@@ -1,16 +1,16 @@
 {
-  "name": "familysaga-prevod",
+  "name": "familysaga",
   "owner": {
     "name": "FamilySaga"
   },
   "plugins": [
     {
-      "name": "familysaga-prevod",
+      "name": "familysaga",
       "source": "./",
       "description": "Převede rodokmen z tabulek, dokumentů, poznámek a fotek do rodinného archivu FamilySaga a pomůže ho doplnit."
     }
   ],
   "metadata": {
-    "description": "Nástroje FamilySaga pro AI: převod rodinných podkladů do rodinného archivu."
+    "description": "Nástroj FamilySaga pro AI: převod podkladů, nahrání výzkumu a doplňování rodinného archivu."
   }
 }

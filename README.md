@@ -1,4 +1,4 @@
-# Převod do FamilySaga
+# Nástroj FamilySaga pro AI
 
 Nástroj (skill) pro AI, se kterým dostanete rodokmen z tabulek, dokumentů, ručních poznámek, fotek
 papírového stromu nebo souboru GEDCOM do rodinného archivu [FamilySaga](https://familysaga.eu).
@@ -44,16 +44,16 @@ Nic si nedomýšlí a předky v archivech nehledá. Na pátrání v matrikách j
 **Claude Code** - zadejte postupně dva příkazy:
 
 ```
-/plugin marketplace add palltech/familysaga-prevod
+/plugin marketplace add palltech/familysaga-skill
 ```
 ```
-/plugin install familysaga-prevod@familysaga-prevod
+/plugin install familysaga@familysaga
 ```
 
 **Codex (ChatGPT) nebo jiná AI** - otevřete složku s podklady a napište:
 
 ```
-Pomoz mi přidat do tohoto projektu nástroj Převod do FamilySaga z https://github.com/palltech/familysaga-prevod. Zkopíruj z repozitáře celou složku skills/familysaga-prevod včetně podsložek do .agents/skills/familysaga-prevod v tomto projektu. Nic nepřepisuj. Ověř, že tam je soubor SKILL.md a složka tools. Kromě stažení nic nespouštěj. Napiš mi česky, jestli se to podařilo.
+Pomoz mi přidat do tohoto projektu nástroj FamilySaga z https://github.com/palltech/familysaga-skill. Zkopíruj z repozitáře celou složku skills/familysaga včetně podsložek do .agents/skills/familysaga v tomto projektu. Nic nepřepisuj. Ověř, že tam je soubor SKILL.md a složka tools. Kromě stažení nic nespouštěj. Napiš mi česky, jestli se to podařilo.
 ```
 
 ## Aktualizace
@@ -64,20 +64,20 @@ Verze 1.0.0 to ještě neuměla, tu aktualizujte ručně.
 **Claude Code** - v terminálu zadejte postupně dva příkazy a Claude Code znovu spusťte:
 
 ```
-claude plugin marketplace update familysaga-prevod
+claude plugin marketplace update familysaga
 ```
 ```
-claude plugin update familysaga-prevod@familysaga-prevod
+claude plugin update familysaga@familysaga
 ```
 
-**Codex nebo jiná AI** - napište: `Nahraď složku .agents/skills/familysaga-prevod novou verzí z https://github.com/palltech/familysaga-prevod, složka skills/familysaga-prevod.`
+**Codex nebo jiná AI** - napište: `Nahraď složku .agents/skills/familysaga novou verzí z https://github.com/palltech/familysaga-skill, složka skills/familysaga.`
 
 ## Použití
 
 1. Dejte všechny podklady do jedné složky a otevřete ji v AI.
 2. Ve FamilySaga v Nastavení rodokmenu, oddíl **Nahrávání z výzkumu**, vytvořte klíč a uložte ho podle
    pokynů do počítače. Klíč nikdy nepište do rozhovoru s AI.
-3. Napište AI: `Chci převést svůj rodokmen do FamilySaga. Použij nástroj Převod do FamilySaga. Podklady jsou v této složce.`
+3. Napište AI: `Chci převést svůj rodokmen do FamilySaga. Použij nástroj FamilySaga. Podklady jsou v této složce.`
 
 ## Soukromí
 
@@ -88,7 +88,7 @@ claude plugin update familysaga-prevod@familysaga-prevod
 ## Nástroj je nový
 
 Zkoušeli jsme ho na vzorových podkladech, skutečné rodinné podklady bývají pestřejší. Když něco nejde nebo
-dopadne divně, napište nám do [Issues](https://github.com/palltech/familysaga-prevod/issues). Neposílejte tam
+dopadne divně, napište nám do [Issues](https://github.com/palltech/familysaga-skill/issues). Neposílejte tam
 osobní údaje žijících lidí.
 
 ## Licence

@@ -1,9 +1,9 @@
 ---
-name: familysaga-prevod
-description: Převede rodokmen z tabulek, dokumentů, poznámek, fotek papírového stromu nebo souboru GEDCOM do rodinného archivu FamilySaga a pomůže ho doplnit tak, aby appka ukázala všechno, co umí. Použij, když uživatel už rodokmen nebo rodinné podklady má a chce je dostat do FamilySaga, doplnit nebo aktualizovat. Umí také nahrát hotový výzkum z nástroje Rodokmen a navázat bádáním na rodokmen, který už ve FamilySaga je (založený přímo v appce nebo z GEDCOM), a převzít do výzkumu, co rodina v appce změnila. Spouštěcí fráze - „převést rodokmen“, „nahrát do FamilySaga“, „nahraj výzkum do FamilySaga“, „naváž na můj rodokmen ve FamilySaga“, „mám ve FamilySaga základní strom a chci pátrat dál“, „převezmi změny z FamilySaga“, „mám rodokmen v tabulce“, „mám podklady o rodině“.
+name: familysaga
+description: Dostane rodokmen do rodinného archivu FamilySaga a stará se o něj dál: převede tabulky, dokumenty, poznámky, fotky papírového stromu nebo soubor GEDCOM, nahraje hotový výzkum z nástroje Rodokmen, naváže bádáním na rodokmen, který už ve FamilySaga je, převezme do výzkumu změny od rodiny a doplní zajímavosti a příběhy, aby appka ukázala všechno, co umí. Použij, když uživatel chce rodokmen nebo rodinné podklady dostat do FamilySaga, doplnit, aktualizovat nebo nastavit výzkum pro FamilySaga. Spouštěcí fráze - „převést rodokmen“, „nahrát do FamilySaga“, „nahraj výzkum do FamilySaga“, „naváž na můj rodokmen ve FamilySaga“, „mám ve FamilySaga základní strom a chci pátrat dál“, „převezmi změny z FamilySaga“, „nastav můj výzkum pro FamilySaga“, „doplň zajímavosti“, „mám rodokmen v tabulce“, „mám podklady o rodině“.
 ---
 
-# Převod do FamilySaga
+# FamilySaga
 
 ## Zásada, která platí nade vším
 

@@ -625,7 +625,7 @@ def sestav(data, strom, slozka, popis):
     ET.indent(koren)
     ET.ElementTree(koren).write(os.path.join(cil, "rodokmen.xml"), encoding="utf-8", xml_declaration=True)
 
-    zdroj = f"Převod: familysaga-prevod, {str(data.get('zdroj') or 'podklady uživatele')[:150]}"
+    zdroj = f"Převod: familysaga, {str(data.get('zdroj') or 'podklady uživatele')[:150]}"
     with open(os.path.join(cil, "nahrani.json"), "w", encoding="utf-8") as f:
         json.dump({"format": "familysaga", "verze": 1, "popis": (popis or "Převod podkladů")[:500], "zdroj": zdroj[:200]},
                   f, ensure_ascii=False)
@@ -645,7 +645,7 @@ def posli(balik, rod, url, klic):
     with open(balik, "rb") as data:
         pozadavek = urllib.request.Request(adresa, data=data, method="POST", headers={
             "Authorization": f"Bearer {klic}", "Content-Type": "application/zip",
-            "Content-Length": str(os.path.getsize(balik)), "User-Agent": "familysaga-prevod"})
+            "Content-Length": str(os.path.getsize(balik)), "User-Agent": "familysaga"})
         try:
             with urllib.request.urlopen(pozadavek, timeout=300) as odpoved:
                 v, ok = json.loads(odpoved.read().decode("utf-8")), True
@@ -714,7 +714,7 @@ def vypis_chybi(c):
 
 
 def zavolej(metoda, adresa, klic, data=None, typ=None):
-    hlavicky = {"Authorization": f"Bearer {klic}", "User-Agent": "familysaga-prevod"}
+    hlavicky = {"Authorization": f"Bearer {klic}", "User-Agent": "familysaga"}
     if typ:
         hlavicky["Content-Type"] = typ
     try:
@@ -879,7 +879,7 @@ def main():
         if arg.prikaz == "popis":
             url = (arg.url or nastaveni()[0]).rstrip("/")
             try:
-                with urllib.request.urlopen(urllib.request.Request(f"{url}/api/pro-ai", headers={"User-Agent": "familysaga-prevod"}), timeout=60) as o:
+                with urllib.request.urlopen(urllib.request.Request(f"{url}/api/pro-ai", headers={"User-Agent": "familysaga"}), timeout=60) as o:
                     text = o.read().decode("utf-8")
             except (urllib.error.URLError, OSError) as ex:
                 raise Chyba(f"Popis z {url}/api/pro-ai se nepodařilo stáhnout ({getattr(ex, 'reason', ex)}).")

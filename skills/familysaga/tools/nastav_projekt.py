@@ -29,7 +29,7 @@ ROD = re.compile(r"Rodokmen v appce: `([^`]+)`")
 
 UVOD = """## Pokyny pro FamilySaga
 
-Výsledky bádání se ukazují rodině v appce FamilySaga. Pokyny vložil její převodní skill `familysaga-prevod`
+Výsledky bádání se ukazují rodině v appce FamilySaga. Pokyny vložil její skill `familysaga`
 (`nastav_projekt.py`), text mezi značkami se při aktualizaci přepíše. {rod}"""
 
 # Co FamilySaga od bádání potřebuje. Další požadavek = další položka; projekty si ho vezmou při příští aktualizaci.
@@ -41,7 +41,7 @@ POZADAVKY = [
   rodiny přímo nedotkly. Na konci sezení nabídni, co ještě nezaznělo.
 - Co uživatel **schválí**, zapiš hned do `data/podnety.md` (založ ho, když chybí). Co neschválí, nezapisuj.
 - Do `data/zajimavosti.md` nové zajímavosti z bádání nepiš, i když to nástroj Rodokmen jinak chce: z podnětů je udělá
-  skill `familysaga-prevod`. Podněty sám nezpracovávej ani nemaž.
+  skill `familysaga`. Podněty sám nezpracovávej ani nemaž.
 - Než něco nabídneš, podívej se do `data/podnety.md` (i do oddílu Vyřízené) a do `data/zajimavosti.md`, jestli to tam není.
 
 Tvar podnětu (nad případným oddílem `# Vyřízené`):
@@ -85,7 +85,7 @@ Zkušenosti z bádání s AI. Doplňují nástroj Rodokmen. Když si odporují, 
 
 Když má projekt pro kontrolu appky v tomto souboru vlastní postup, platí ten.
 
-- Na začátku sezení a před každým nahráním načti skill `familysaga-prevod` a jeho nástrojem `zmeny.py` zjisti, co rodina
+- Na začátku sezení a před každým nahráním načti skill `familysaga` a jeho nástrojem `zmeny.py` zjisti, co rodina
   změnila v appce. Změny zapracuj s přesnými hodnotami, ulož a potvrď převzetí. Co odporuje matrice, nepřepisuj potichu.
 - Na začátku a na konci sezení zkontroluj příkazem `vyzkum.py` s `--stav`, že appka má poslední výzkum. Když je pozadu
   nebo to nejde zjistit, řekni to uživateli. Nahrávej jen s jeho souhlasem.""",

@@ -31,7 +31,7 @@ import vyzkum  # noqa: E402  (stejná složka: převod výzkumu na balík, podle
 def stahni(url, klic, cesta, kam=None):
     """GET s klíčem. kam = soubor pro velkou odpověď, jinak vrací JSON."""
     pozadavek = urllib.request.Request(f"{url}{cesta}", headers={"Authorization": f"Bearer {klic}",
-                                                              "User-Agent": "familysaga-prevod"})
+                                                              "User-Agent": "familysaga"})
     try:
         with urllib.request.urlopen(pozadavek, timeout=300) as odpoved:
             if kam is None:
