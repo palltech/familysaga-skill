@@ -55,7 +55,7 @@ Postup je stejný. **Nic nepřevádíš a žádný `rodokmen.json` nevytváří�
 výzkumu, bádá se nástrojem Rodokmen a výsledky se vracejí do téhož rodokmenu. Nikdo se nezdvojí a co rodina
 v appce opravila, zůstane.
 
-1. Zeptej se na označení rodokmenu (z adresy `familysaga.eu/rod/<označení>`) a proveď uživatele vytvořením
+1. Zeptej se na označení rodokmenu (z adresy `familysaga.eu/tree/<označení>`) a proveď uživatele vytvořením
    klíče (viz Krok 4). Klíč nikdy nechtěj do rozhovoru. Převzít rodokmen smí jen jeho správce.
 2. Vyber s uživatelem **prázdnou složku** pro výzkum a pusť v ní:
 
@@ -93,7 +93,7 @@ Co při tom musí platit:
 - **Rodina může v appce dál upravovat a přidávat.** Než začnete bádat a než něco nahraješ, převezmi, co přibylo:
   oddíl „Změny z appky zpátky do výzkumu“.
 - Úpravy rodiny v appce nahrání nepřepíše. Když výzkum i rodina změní stejný údaj každý jinak, appka ohlásí
-  střet a rozhodne správce v záložce Změny.
+  střet a rozhodne správce v Novinkách, v záložce Čeká na rozhodnutí.
 - Kdo nemá klíč po ruce: v appce Nastavení, Stažení celého rodokmenu, a pak
   `navaz.py . --archiv <stažený soubor.zip>`.
 
@@ -107,14 +107,22 @@ i se zápisy z matrik, výřezy, přepisy a příběhy:
 python -I -X utf8 <složka skillu>/tools/vyzkum.py . --rod <označení rodokmenu>
 ```
 
-1. Zeptej se na označení rodokmenu (z adresy `familysaga.eu/rod/<označení>`) a proveď uživatele vytvořením klíče
+1. Zeptej se na označení rodokmenu (z adresy `familysaga.eu/tree/<označení>`) a proveď uživatele vytvořením klíče
    (viz Krok 4). Klíč nikdy nechtěj do rozhovoru.
 2. Pusť příkaz bez `--ano`. Vypíše, co by nahrál. Řekni to uživateli lidsky: kolik předků, generací, zápisů.
+   Během práce vypisuje průběh, u velkého výzkumu trvá desítky vteřin.
+   - **NAHRÁNÍ TEĎ NEPŮJDE** (chybí klíč, účet rodokmen nespravuje, appka neodpovídá): přehled ukaž, ale o souhlas
+     s nahráním zatím nežádej. Nejdřív s uživatelem vyřeš důvod, který program napsal, a pusť přehled znovu.
+   - **INTERNÍ POZNÁMKY** a **ODKAZY NA PRACOVNÍ SOUBORY**: pracovní věty v textech, které by viděla rodina. Ukaž je
+     uživateli a zeptej se, jestli je z výzkumu odstranit. Nahrání neblokují a program je sám nemaže. Najde jen
+     typické výrazy, citlivé věci si před nahráním projdi i sám.
 3. Když program hlásí neuložené změny ve výzkumu, řekni to: nahraje se jen to, co nástroj Rodokmen uložil.
+   Obrázek, který uložený není, vezme program z disku a napíše to.
 4. Když vypíše **ZMĚNY Z APPKY**, nejdřív je převezmi (další oddíl). Když by se nahráním něco ztratilo nebo
    zdvojilo, program do té doby nic nepošle.
 5. Po výslovném souhlasu pusť znovu s `--ano`. Odpověď appky přelož (co se nahrálo, případné střety)
-   a pošli uživatele se podívat.
+   a pošli uživatele se podívat. Když na konci napíše, že **mezitím přibyly ve výzkumu další změny** (ukládalo jiné
+   sezení), pusť nahrání znovu.
 
 Předky, zápisy a data ve výzkumu sám neměň a nedoplňuj: na další pátrání a opravy je nástroj Rodokmen.
 Výjimka jsou změny, které přišly z appky.
@@ -147,6 +155,12 @@ a nabídni nahrání. Co uživatel odmítne, zapiš (Krok 5, „Odmítnuté nab�
 Chybějící narození, sňatky, povolání a předky tu nenabízej, to je práce bádání. `familysaga.py chybi` tady
 nepouštěj, potřebuje `rodokmen.json`; obce bez erbu vypíše program po nahrání sám.
 
+**Všechno, co umíš nahrát, jde i ručně v appce.** Správce a přispěvatel v ní tužkou v horní liště zapnou úpravy a doplní
+osoby, zápisy a doklady s obrázky, zajímavosti, příběh rodu, místa, domy, matriční knihy i popisy rodů (u přispěvatele čeká úprava
+na schválení). Když je potřeba jedna drobnost (poloha obce, překlep v roce), řekni, že ji uživatel zvládne i sám, a nech ho vybrat.
+Polohu obce v appce vybere ze seznamu nebo kliknutím do mapy (záložka Místa), bez souřadnic. Co tam udělá, převezmeš příště
+příkazem níž.
+
 ### Změny z appky zpátky do výzkumu
 
 Rodina v appce opravuje údaje a přidává příbuzné. Výzkum o tom sám neví, a kdo bádá nad starým stavem, hledá
@@ -157,14 +171,21 @@ a před každým nahráním** pusť:
 python -I -X utf8 <složka skillu>/tools/zmeny.py . --rod <označení rodokmenu>
 ```
 
-Nic nemění, jen vypíše, co v appce přibylo od minula, kam to ve výzkumu patří a přesnou hodnotu. Čte jen změny,
+Data nemění, jen vypíše, co v appce přibylo od minula, kam to ve výzkumu patří a přesnou hodnotu. Čte jen změny,
 které v appce platí; návrhy rodiny, které správce ještě neschválil, v nich nejsou. Když vypíše „žádné nové změny“, pokračuj.
 
 1. Řekni uživateli lidsky, co rodina změnila a kdo („Teta Marie opravila rok narození Josefa na 1887.“).
 2. Zapiš změny do `data/` tam, kam program ukazuje, a **přesně tak, jak je vypsal** (stejný text i pořadí). Nová osoba
    má hotový záznam i se svým `id`, to nikdy nevynech ani neměň. Přímý předek patří do `P` pod své číslo, ostatní do `SIDE`.
+   Nový zápis nebo doklad vypíše jako hotový řádek i s klíčem `app-...`, ten nech. Obrázky od rodiny program rovnou uloží
+   do `vyrezy/`: patří do výzkumu i do commitu.
+   Zajímavost nebo příběh rodu upravené v appce vypíše celé, jak dnes platí: vlož je do `zajimavosti.md` nebo `pribeh.md`
+   beze změny místo starého oddílu. Přejmenovanou nahraď, ne přidej, jinak bude v appce dvakrát.
+   Stejně vypíše místo (`mista.json`), stavbu (`stavby.json`), matriční knihu (`svazky.json`), název a popis rodu
+   (`LINES` v `osoby.py`) a popis rodokmenu (`web.json`): celý záznam vlož místo toho starého. `re` doplňovat nemusíš,
+   appka si skloňované tvary odvodí z názvu.
 3. **Co odporuje matrice nebo výzkumu, nepřepisuj potichu.** Ukaž uživateli obě hodnoty a z čeho jsou. Když platí
-   výzkum, nech ho, důvod napiš do poznámky u osoby a uživatel úpravu v appce vrátí (záložka Změny, Historie).
+   výzkum, nech ho, důvod napiš do poznámky u osoby a uživatel úpravu v appce vrátí (Novinky, záložka Historie úprav).
 4. Když program píše **POZOR**, stojí nová osoba z appky na místě, kde má výzkum někoho jiného. Nejčastěji je to
    tentýž člověk, kterého rodina doplnila a bádání našlo zároveň: pak dostane záznam ve výzkumu `id` z appky.
    Jestli je to on, potvrdí uživatel.
@@ -176,7 +197,7 @@ Teprve potom bádej nebo nahrávej. Když se změny zjistit nepodaří (appka ne
 ### Pokyny pro FamilySaga přímo v projektu bádání
 
 Bádání řídí nástroj Rodokmen a tenhle návod se při něm sám nenačte. Co od něj FamilySaga potřebuje, se proto vkládá do
-`CLAUDE.md` projektu. Teď jsou to podněty na zajímavosti, doporučení z praxe
+`CLAUDE.md` projektu. Teď jsou to podněty na zajímavosti, povolání a obrázky, doporučení z praxe
 (archivy, hledání, vedení práce) a hlídání, že appka a výzkum mají totéž; další přibudou.
 
 ```
@@ -311,7 +332,7 @@ dělá pomocný program.
 
 Pravidla:
 
-- **`rod`** je označení rodokmenu z adresy appky: `familysaga.eu/rod/<označení>`. Zeptej se uživatele, až bude
+- **`rod`** je označení rodokmenu z adresy appky: `familysaga.eu/tree/<označení>`. Zeptej se uživatele, až bude
   potřeba nahrávat.
 - **Uživatel už v appce něco vyplnil?** Zeptej se dřív, než přidělíš id. Nevyplněná místa po registraci
   („Otec (doplňte)“) první nahrání samo nahradí. Když tam ale už doplnil sebe a rodiče, dej jim id `k1` (výchozí
@@ -592,7 +613,8 @@ rodiny s předky odtud.“ Když uživatel chce:
 
 Neznáš-li úřední znak jistě, nic nepřidávej a řekni to. Špatný erb by viděly i jiné rodiny.
 
-**Ikony povolání děláme my.** Když appka vypíše **povolání bez ikony**, appka to už nahlásila nám a ikony
+**Ikony povolání děláme my.** Když appka vypíše **povolání bez ikony** (i takové, které má zatím jen půjčený nebo
+obecný obrázek), appka to už nahlásila nám a ikony
 postupně dokreslujeme. Uživatel nic dělat nemusí. Řekni to jednou větou, nejvýš jednou za rozhovor:
 „Pro povolání mlynářský stárek appka zatím nemá ikonu, nahlásila to a časem přibude.“
 Zkontroluj ale, jestli povolání nejde zapsat obvyklejším slovem, které ikonu má (seznam je v `appka.md`).
@@ -622,7 +644,7 @@ Když hlásí, že appka je pozadu (úpravy se ještě nenahrály), řekni to u�
 novým, a nabídni nahrání. Rodina jinak v appce vidí starý stav a nikdo si toho nevšimne.
 
 Nahrává se vždy celý stav. Appka sama pozná, co se změnilo. Co mezitím opravila rodina přímo v appce, se
-nepřepíše: appka ohlásí střet a rozhodne správce v záložce Změny. Vysvětli mu to, kdyby k němu došlo.
+nepřepíše: appka ohlásí střet a rozhodne správce v Novinkách, v záložce Čeká na rozhodnutí. Vysvětli mu to, kdyby k němu došlo.
 
 ## Čeho se vyvaruj
 

@@ -11,7 +11,7 @@ Použití (ze složky výzkumu):
 
     python -I -X utf8 <skill>/tools/vyzkum.py . --nabidky               co by šlo v appce doplnit (nic neposílá)
 
---rod je označení rodokmenu z adresy appky (familysaga.eu/rod/<označení>). Adresa appky a přístupový klíč:
+--rod je označení rodokmenu z adresy appky (familysaga.eu/tree/<označení>). Adresa appky a přístupový klíč:
 proměnné FAMILYSAGA_URL a FAMILYSAGA_KLIC, jinak soubor ~/.familysaga.json (vytvoří ho appka v Nastavení
 rodokmenu, oddíl Nahrávání z výzkumu). Bez adresy se nahrává na https://familysaga.eu.
 
@@ -19,9 +19,11 @@ Nahrává se vždy celý stav výzkumu, appka sama pozná, co je nové. Výzkum 
 
 Je-li složka gitový repozitář (nástroj Rodokmen ukládá commity), čte se stav POSLEDNÍHO COMMITU a z historie
 se určí, kdy která osoba a zápis přibyly: rodina pak v appce vidí novinky po jednotlivých dnech bádání.
-Bez gitu se nahraje to, co je právě na disku, jako jedna aktualizace.
+Commit se zjistí jednou na začátku a historie, data, obrázky i označení dávky vycházejí z něj: co uloží jiné
+sezení během běhu, se nenahraje a program to na konci řekne. Obrázek, který v commitu není, se vezme z disku
+a program to vypíše. Bez gitu se nahraje to, co je právě na disku, jako jedna aktualizace.
 """
-import argparse, difflib, hashlib, json, os, re, shutil, subprocess, sys, tempfile, unicodedata, zipfile
+import argparse, difflib, hashlib, json, os, re, shutil, subprocess, sys, tempfile, time, unicodedata, zipfile
 import urllib.error, urllib.request
 import xml.etree.ElementTree as ET
 
@@ -51,6 +53,69 @@ def git(projekt, *args, binarne=False):
     return r.stdout if binarne else r.stdout.decode("utf-8", "replace")
 
 
+def hlas(text):
+    """Průběh: hned, ne až na konci (výstup může jít do roury, ta by ho jinak zadržela)."""
+    print(text, flush=True)
+
+
+class Prubeh:
+    """Počítadlo „x z y“: ozve se nejvýš jednou za pár vteřin, takže u krátké práce mlčí."""
+
+    def __init__(self, co, celkem, po=3):
+        self.co, self.celkem, self.po, self.naposled = co, celkem, po, time.monotonic()
+
+    def krok(self, hotovo):
+        if time.monotonic() - self.naposled >= self.po:
+            self.naposled = time.monotonic()
+            hlas(f"  {self.co}: {hotovo} z {self.celkem}")
+
+
+class Objekty:
+    """Čte z gitu jedním procesem (cat-file --batch). Spouštět git na každý soubor každého commitu trvalo minuty."""
+
+    def __init__(self, projekt):
+        self.p = subprocess.Popen(["git", "-C", projekt, "cat-file", "--batch"], stdin=subprocess.PIPE,
+                                  stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        self.p.stdin.close()
+        self.p.stdout.close()
+        self.p.wait()
+
+    def cti(self, jmeno):
+        """Obsah objektu („<commit>:data/osoby.py“ nebo otisk), nebo None, když neexistuje."""
+        self.p.stdin.write(jmeno.encode("utf-8") + b"\n")
+        self.p.stdin.flush()
+        hlavicka = self.p.stdout.readline()
+        if not hlavicka:
+            raise OSError("git skončil uprostřed čtení historie")
+        casti = hlavicka.split()
+        if len(casti) != 3 or not casti[2].isdigit() or casti[1] not in (b"blob", b"commit", b"tree", b"tag"):
+            return None  # „<jméno> missing“
+        obsah = self.p.stdout.read(int(casti[2]))
+        self.p.stdout.read(1)
+        return obsah
+
+
+def otisky_souboru(projekt, commity):
+    """Otisky nahrávaných souborů v každém commitu: [{jméno: otisk nebo None}]. Podle nich se pozná, co se nezměnilo."""
+    dotaz = "".join(f"{c}:data/{j}\n" for c in commity for j in SOUBORY).encode()
+    r = subprocess.run(["git", "-C", projekt, "cat-file", "--batch-check=%(objectname) %(objecttype)"], input=dotaz, capture_output=True)
+    radky = r.stdout.decode("utf-8", "replace").splitlines()
+    if len(radky) != len(commity) * len(SOUBORY):
+        sys.exit("Historii výzkumu nejde přečíst (git cat-file).")
+    otisky = [r.split()[0] if r.endswith(" blob") else None for r in radky]
+    return [dict(zip(SOUBORY, otisky[i:i + len(SOUBORY)])) for i in range(0, len(otisky), len(SOUBORY))]
+
+
+def hlava(projekt):
+    """Poslední commit výzkumu, nebo None (složka bez gitu nebo bez commitů)."""
+    return (git(projekt, "rev-parse", "HEAD") or "").strip() or None
+
+
 def soubor_v_commitu(projekt, commit, jmeno):
     if commit is None:  # bez gitu: to, co je na disku
         cesta = os.path.join(projekt, "data", jmeno)
@@ -63,24 +128,31 @@ def nacti_stav(projekt, commit):
     """Data výzkumného projektu tak, jak byla v daném commitu."""
     s = {}
     for jmeno in SOUBORY:
-        text = soubor_v_commitu(projekt, commit, jmeno)
-        if jmeno.endswith(".md"):
-            s[jmeno[:-3]] = text or ""
-        elif jmeno.endswith(".py"):
-            ns = {}
-            if text:
-                exec(compile(text, f"{(commit or 'disk')[:7]}:data/{jmeno}", "exec"), ns)
-            s["P"] = ns.get("P", {})
-            s["SIDE"] = ns.get("SIDE", [])
-            s["LINES"] = ns.get("LINES", {})
-        else:
-            s[jmeno[:-5]] = json.loads(text) if text else None
+        s |= rozeber(jmeno, soubor_v_commitu(projekt, commit, jmeno), commit)
     return s
+
+
+def rozeber(jmeno, text, commit):
+    """Jeden soubor z data/ jako část stavu (nacti_stav)."""
+    if jmeno.endswith(".md"):
+        return {jmeno[:-3]: text or ""}
+    if jmeno.endswith(".py"):
+        ns = {}
+        if text:
+            exec(compile(text, f"{(commit or 'disk')[:7]}:data/{jmeno}", "exec"), ns)
+        return {"P": ns.get("P", {}), "SIDE": ns.get("SIDE", []), "LINES": ns.get("LINES", {})}
+    return {jmeno[:-5]: json.loads(text) if text else None}
 
 
 def slug(text):
     t = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode().lower()
     return re.sub(r"[^a-z0-9]+", "-", t).strip("-")
+
+
+def oznaceni_rodu(text):
+    """Označení rodokmenu; vezme i celou adresu, novou (.../tree/<označení>) i starší (.../rod/<označení>)."""
+    m = re.search(r"/(?:tree|rod)/([^/?#\s]+)", text)
+    return slug(m.group(1) if m else text)
 
 
 def rozdel_jmeno(n):
@@ -392,16 +464,69 @@ def over_kresbu(nazev, kresby):
     return None
 
 
-def over_soubor(cesta, popis):
-    """Vlastní obrázek: přípona, existence, velikost, obsah. Vrací chybu (text), nebo None."""
+def odkazovane_soubory(stav):
+    """Vlastní obrázky zajímavostí a příběhu rodu zadané cestou ve složce výzkumu (ne absolutní, ne mimo složku)."""
+    p = pribeh(stav.get("pribeh"))
+    hodnoty = [z[3] for z in zajimavosti(stav.get("zajimavosti"))] + [h for _, h in (p["obrazky"] if p else [])]
+    cesty = {os.path.normpath(h).replace("\\", "/") for druh, h in map(hodnota_obrazku, hodnoty)
+             if druh == "soubor" and not os.path.isabs(h)}
+    return sorted(c for c in cesty if not c.startswith("../"))
+
+
+def klic_cesty(cesta):
+    return os.path.normcase(os.path.abspath(cesta))
+
+
+def obrazky_z_commitu(projekt, commit, stav, cil):
+    """Obrázky, na které data odkazují, vytáhne z commitu do složky cil: na disku už může být rozdělaná novější práce.
+    Vrací ({cesta na disku: soubor z commitu}, [cesty, které v commitu nejsou a berou se z disku])."""
+    chci = sorted({f"vyrezy/{z.get('soubor') or klic + '.jpg'}" for klic, z in {**zapisy(stav), **dokumenty(stav)}.items()}
+                  | set(odkazovane_soubory(stav)))
+    vypis = git(projekt, "ls-tree", "-r", "-z", commit, binarne=True) or b""
+    v_commitu = {}
+    for radek in vypis.decode("utf-8", "replace").split("\0"):
+        udaje, _, cesta = radek.partition("\t")
+        if cesta:
+            v_commitu[cesta] = udaje.split()[2]
+    vytazene, z_disku = {}, []
+    prubeh = Prubeh("Obrázky", len(chci))
+    with Objekty(projekt) as objekty:
+        for i, cesta in enumerate(chci):
+            prubeh.krok(i)
+            na_disku = os.path.join(projekt, *cesta.split("/"))
+            obsah = objekty.cti(v_commitu[cesta]) if cesta in v_commitu else None
+            if obsah is None:
+                if os.path.exists(na_disku):
+                    z_disku.append(cesta)
+                continue
+            kam = os.path.join(cil, *cesta.split("/"))
+            os.makedirs(os.path.dirname(kam), exist_ok=True)
+            with open(kam, "wb") as f:
+                f.write(obsah)
+            vytazene[klic_cesty(na_disku)] = kam
+    return vytazene, z_disku
+
+
+def zmenilo_se(projekt, od, do):
+    """Liší se mezi dvěma commity něco, co se nahrává (data, výřezy, vlastní obrázky)? None = nejde zjistit."""
+    stav = {j[:-3]: soubor_v_commitu(projekt, do, j) or "" for j in ("zajimavosti.md", "pribeh.md")}
+    rozdil = git(projekt, "diff", "--name-only", od, do, "--", *[f"data/{s}" for s in SOUBORY], "vyrezy/",
+                 *odkazovane_soubory(stav))
+    return None if rozdil is None else bool(rozdil.split())
+
+
+def over_soubor(cesta, popis, zdroj=None):
+    """Vlastní obrázek: přípona, existence, velikost, obsah. Vrací chybu (text), nebo None.
+    zdroj = odkud se opravdu čte (soubor vytažený z commitu), v hlášení je vždy cesta ve výzkumu."""
+    zdroj = zdroj or cesta
     pripona = os.path.splitext(cesta)[1].lower()
     if pripona not in PRIPONY_OBRAZKU:
         return f"{popis}: obrázek musí být JPG, PNG nebo WebP ({cesta})."
-    if not os.path.isfile(cesta):
+    if not os.path.isfile(zdroj):
         return f"{popis}: obrázek {cesta} jsem nenašel."
-    if os.path.getsize(cesta) > NEJVIC_OBRAZEK:
+    if os.path.getsize(zdroj) > NEJVIC_OBRAZEK:
         return f"{popis}: obrázek {cesta} má přes 25 MB."
-    with open(cesta, "rb") as f:
+    with open(zdroj, "rb") as f:
         hlava = f.read(12)
     if not hlava.startswith(PRIPONY_OBRAZKU[pripona]) or (pripona == ".webp" and hlava[8:12] != b"WEBP"):
         return f"{popis}: soubor {cesta} není obrázek, za který se vydává."
@@ -421,14 +546,17 @@ def stejny_soubor(a, b):
         return False
 
 
-def obrazky_zajimavosti(seznam, zaklad, url=None, slozky=(), obsazena=None, overit_kresby=True, popis=None):
+def obrazky_zajimavosti(seznam, zaklad, url=None, slozky=(), obsazena=None, overit_kresby=True, popis=None,
+                        z_commitu=None):
     """Obrázky zajímavostí [(nadpis, hodnota)] -> (hodnoty pro XML, soubory {jméno v balíku: cesta}, chyby,
     upozornění, počty). Cesty k souborům jsou relativně ke složce zaklad. obsazena = obrázky zápisů v balíku
     {jméno: cesta}: vlastní obrázek se s nimi nesmí potkat pod stejným jménem. Co neprošlo, má hodnotu None
     (do balíku nejde rozbitý odkaz). overit_kresby=False: názvy kreseb bez ptaní appky (jen tvar).
+    z_commitu = {cesta: soubor vytažený z commitu} z obrazky_z_commitu(), co v něm není, se čte z disku.
     popis = jak v hlášení pojmenovat položku podle nadpisu (výchozí „zajímavost „nadpis““, příběh rodu má vlastní)."""
     popis_polozky = popis or (lambda nadpis: f"zajímavost „{nadpis}“")
-    obsazena = dict(obsazena or {})
+    obsazena, z_commitu = dict(obsazena or {}), z_commitu or {}
+    puvodni = {kam: cesta for cesta, kam in z_commitu.items()}
     hodnoty, soubory, chyby, upo = [], {}, [], []
     pocty = {"soubor": 0, "kresba": 0, "zadny": 0}
     kresby = None
@@ -455,14 +583,15 @@ def obrazky_zajimavosti(seznam, zaklad, url=None, slozky=(), obsazena=None, over
         elif druh == "soubor":
             cesta = os.path.normpath(hodnota if os.path.isabs(hodnota) else os.path.join(zaklad, hodnota))
             jmeno = jmeno_v_baliku(cesta)
-            chyba = over_soubor(cesta, popis)
-            if not chyba and not stejny_soubor(obsazena.setdefault(jmeno, cesta), cesta):
+            zdroj = z_commitu.get(klic_cesty(cesta), cesta)
+            chyba = over_soubor(cesta, popis, zdroj)
+            if not chyba and not stejny_soubor(obsazena.setdefault(jmeno, zdroj), zdroj):
                 chyba = (f"{popis}: obrázek {hodnota} by měl v balíku stejné jméno „{jmeno}“ jako jiný obrázek"
-                         f" ({obsazena[jmeno]}). Přejmenuj soubor.")
+                         f" ({puvodni.get(obsazena[jmeno], obsazena[jmeno])}). Přejmenuj soubor.")
             if chyba:
                 chyby.append(chyba)
             else:
-                soubory[jmeno] = cesta
+                soubory[jmeno] = zdroj
                 xml = jmeno
         if xml:
             pocty[druh] += 1
@@ -470,12 +599,13 @@ def obrazky_zajimavosti(seznam, zaklad, url=None, slozky=(), obsazena=None, over
     return hodnoty, soubory, chyby, upo, pocty
 
 
-def obrazky_pribehu(p, zaklad, url=None, slozky=(), obsazena=None, overit_kresby=True):
+def obrazky_pribehu(p, zaklad, url=None, slozky=(), obsazena=None, overit_kresby=True, z_commitu=None):
     """Obrázky příběhu rodu (p z pribeh() nebo rozloz_pribeh()) -> (text pro balík, soubory {jméno: cesta}, chyby,
     upozornění, počty). Jako obrazky_zajimavosti: kresba, „zadny“, nebo soubor relativně ke složce zaklad, který jde
     do obrazky/ balíku pod jménem z jmeno_v_baliku. Co neprošlo, se z textu vynechá."""
     hodnoty, soubory, chyby, upo, pocty = obrazky_zajimavosti(
-        p["obrazky"], zaklad, url, slozky, obsazena, overit_kresby, popis=lambda nadpis: nadpis)
+        p["obrazky"], zaklad, url, slozky, obsazena, overit_kresby, popis=lambda nadpis: nadpis,
+        z_commitu=z_commitu)
     return sloz_pribeh(p["radky"], hodnoty), soubory, list(p["chyby"]) + chyby, upo, pocty
 
 
@@ -483,40 +613,62 @@ def otisk(data):
     return hashlib.sha1(json.dumps(data, ensure_ascii=False, sort_keys=True, default=str).encode()).hexdigest()
 
 
-def historie(projekt):
-    """Projde commity, které měnily data/, a určí, kdy co přibylo a kdy se naposledy změnilo."""
-    log = git(projekt, "log", "--reverse", "--format=%H%x09%cI%x09%s", "--", "data/")
+# Druhy položek, u kterých se sleduje, kdy přibyly a kdy se změnily, a soubory, ze kterých se skládají.
+DRUHY = (("o", osoby, ("osoby.py",)), ("z", zapisy, ("zaznamy.json", "prepisy.json", "zvyrazneni.json")),
+         ("d", dokumenty, ("dokumenty.json", "prepisy.json")))
+
+
+def historie(projekt, commit=None):
+    """Projde commity až po daný commit, které měnily data/, a určí, kdy co přibylo a kdy se naposledy změnilo.
+    commit zjistí volající jednou na začátku (hlava()): HEAD se během práce může posunout."""
+    log = git(projekt, "log", "--reverse", "--format=%H%x09%cI%x09%s", commit, "--", "data/") if commit else None
     if not log:
         return bez_historie(projekt)
-    posledni = soubor_v_commitu(projekt, log.splitlines()[-1].split("\t", 1)[0], "appka.json")
+    # Nahrávaný stav je přesně ten z commitu. Kdyby ho nešlo přečíst, nesmí se místo něj poslat starší.
+    try:
+        posledni_stav = nacti_stav(projekt, commit)
+    except Exception as e:
+        sys.exit(f"Poslední uložený stav výzkumu ({commit[:7]}) nejde přečíst: {e}. Oprav data a ulož je (commit).")
     rozdel = lambda d: {tuple(k.split(":", 1)): v for k, v in d.items()}
-    pridano, zmeneno, otisky, aktualizace = zaklad_z_appky(json.loads(posledni) if posledni else None)
+    pridano, zmeneno, otisky, aktualizace = zaklad_z_appky(posledni_stav["appka"])
     pridano, zmeneno, otisky = rozdel(pridano), rozdel(zmeneno), rozdel(otisky)
-    posledni_stav = None
-    for radek in log.splitlines():
-        commit, datum, zprava = radek.split("\t", 2)
-        try:
-            stav = nacti_stav(projekt, commit)
-        except Exception as e:  # rozbitý soubor ve starém commitu nevadí, jen ho přeskočíme
-            print(f"  přeskakuji {commit[:7]} ({e})", file=sys.stderr)
-            continue
-        posledni_stav = stav
-        aid = commit[:7]
-        zmena = False
-        for druh, entity in (("o", osoby(stav)), ("z", zapisy(stav)), ("d", dokumenty(stav))):
-            for eid, data in entity.items():
-                klic, o = (druh, eid), otisk(data)
-                if klic not in otisky:
-                    pridano[klic] = aid
-                    zmena = True
-                elif otisky[klic] != o:
-                    zmeneno[klic] = aid
-                    zmena = True
-                otisky[klic] = o
-        if zmena:
-            aktualizace.append(dict(id=aid, datum=datum, commit=commit, popis=zprava))
-    if posledni_stav is None:
-        sys.exit("V historii projektu nejsou žádná data (data/osoby.py).")
+    radky = [radek.split("\t", 2) for radek in log.splitlines()]
+    verze = otisky_souboru(projekt, [r[0] for r in radky])
+    hlas(f"Čtu historii výzkumu ({pocet(len(radky), 'uložená změna', 'uložené změny', 'uložených změn')})...")
+    prubeh = Prubeh("Historie", len(radky))
+    casti = {}  # jméno souboru -> (otisk, rozebraný obsah); soubor, který se mezi commity nezměnil, se nečte znovu
+    minule = {}  # druh -> otisky souborů, ze kterých se naposled počítal
+    with Objekty(projekt) as objekty:
+        for poradi, (tehdy, datum, zprava) in enumerate(radky):
+            prubeh.krok(poradi)
+            stav = {}
+            try:
+                for jmeno, o in verze[poradi].items():
+                    if casti.get(jmeno, (0,))[0] != o:
+                        obsah = objekty.cti(o) if o else None
+                        casti[jmeno] = o, rozeber(jmeno, None if obsah is None else obsah.decode("utf-8-sig"), tehdy)
+                    stav |= casti[jmeno][1]
+            except Exception as e:  # rozbitý soubor ve starém commitu nevadí, jen ho přeskočíme
+                print(f"  přeskakuji {tehdy[:7]} ({e})", file=sys.stderr)
+                continue
+            aid = tehdy[:7]
+            zmena = False
+            for druh, funkce, zdroje in DRUHY:
+                ted = [verze[poradi][j] for j in zdroje]
+                if minule.get(druh) == ted:  # z čeho se počítá, je stejné, změna být nemůže
+                    continue
+                minule[druh] = ted
+                for eid, data in funkce(stav).items():
+                    klic, o = (druh, eid), otisk(data)
+                    if klic not in otisky:
+                        pridano[klic] = aid
+                        zmena = True
+                    elif otisky[klic] != o:
+                        zmeneno[klic] = aid
+                        zmena = True
+                    otisky[klic] = o
+            if zmena:
+                aktualizace.append(dict(id=aid, datum=datum, commit=tehdy, popis=zprava))
     return posledni_stav, pridano, zmeneno, aktualizace
 
 
@@ -565,7 +717,8 @@ def el(rodic, jmeno, text=None, **atributy):
     return e
 
 
-def zapis_xml(rod_id, stav, pridano, zmeneno, aktualizace, cil, projekt):
+def zapis_xml(rod_id, stav, pridano, zmeneno, aktualizace, cil, projekt, z_commitu=None):
+    """z_commitu = obrázky vytažené z commitu (obrazky_z_commitu), co v nich není, se bere z disku."""
     web = stav["web"] or {}
     koren = ET.Element("rodokmen", {"id": rod_id, "verze": "1"})
     el(koren, "nazev", web.get("nazev") or f"Rodokmen {rod_id}")
@@ -616,9 +769,11 @@ def zapis_xml(rod_id, stav, pridano, zmeneno, aktualizace, cil, projekt):
     def obrazek_zapisu(klic, z):
         # Výřez je vyrezy/<klíč>.jpg; soubor = jiné jméno (obrázek převzatý z appky).
         jmeno = z.get("soubor") or f"{klic}.jpg"
-        if not os.path.exists(os.path.join(projekt, "vyrezy", jmeno)):
+        cesta = os.path.join(projekt, "vyrezy", jmeno)
+        cesta = (z_commitu or {}).get(klic_cesty(cesta), cesta)
+        if not os.path.exists(cesta):
             return None
-        obrazky[jmeno] = os.path.join(projekt, "vyrezy", jmeno)
+        obrazky[jmeno] = cesta
         return jmeno
 
     for klic, z in zapisy(stav).items():
@@ -665,7 +820,7 @@ def zapis_xml(rod_id, stav, pridano, zmeneno, aktualizace, cil, projekt):
     e_zaj = el(koren, "zajimavosti")
     seznam = zajimavosti(stav.get("zajimavosti"))
     hodnoty, soubory, _, _, _ = obrazky_zajimavosti([(z[0], z[3]) for z in seznam], projekt, obsazena=obrazky,
-                                                    overit_kresby=False)
+                                                    overit_kresby=False, z_commitu=z_commitu)
     for jmeno, cesta in soubory.items():
         obrazky.setdefault(jmeno, cesta)  # stejný obrázek jako u zápisu zůstane jako výřez
     for (nadpis, text, podklady, _), obrazek in zip(seznam, hodnoty):
@@ -677,7 +832,8 @@ def zapis_xml(rod_id, stav, pridano, zmeneno, aktualizace, cil, projekt):
     # Obrázky příběhu rodu stejně jako u zajímavostí: soubor jde do obrazky/ balíku, v textu zůstane jeho jméno;
     # co neprošlo kontrolou, se z textu vynechá (chybu hlásí zkontroluj()).
     if p:
-        e_pribeh.text, soubory, _, _, _ = obrazky_pribehu(p, projekt, obsazena=obrazky, overit_kresby=False)
+        e_pribeh.text, soubory, _, _, _ = obrazky_pribehu(p, projekt, obsazena=obrazky, overit_kresby=False,
+                                                             z_commitu=z_commitu)
         for jmeno, cesta in soubory.items():
             obrazky.setdefault(jmeno, cesta)
 
@@ -726,17 +882,68 @@ def pocet(n, jedno, dve, pet):
     return f"{n} {jedno if n == 1 else dve if 2 <= n <= 4 else pet}"
 
 
-def zkontroluj(stav, projekt, url, vyrezy):
+# Pracovní věty, které do textů pro rodinu nepatří. Vyzkoušeno na skutečném výzkumu (stovky textů): radši užší
+# výrazy než falešná hlášení, „rozhodl se odejít“ ani „věk neměl jak ověřit“ se hlásit nesmí.
+POKYNY_K_PRACI = re.compile(
+    r"\bCITLIV[ÉÁÝ]\b|\b[Dd]o ukázky\b|\b[Jj]en do rodu\b"
+    r"|\b[Rr]ozhod(?:l|la|li)\s+(?!Se\b)[A-ZÁČĎÉĚÍŇÓŘŠŤÚŮÝŽ]\w+\s+(?:\d|dne\b)"  # rozhodla Jana 3. 5. 2026
+    r"|\b(?:TODO|FIXME)\b|\b[Oo]věřit\s+(?:se?|u|ještě)\s")
+PRACOVNI_SOUBORY = re.compile(r"\bpracovni/|\b[Čč]etla?\s+pomocn")
+
+
+def uryvek(text, m, okolo=45):
+    zacatek, konec = max(0, m.start() - okolo), min(len(text), m.end() + okolo)
+    if zacatek:
+        zacatek = text.find(" ", zacatek, m.start()) + 1 or zacatek
+    if konec < len(text):
+        konec = max(text.rfind(" ", m.end(), konec), m.end())
+    return ("..." if zacatek else "") + " ".join(text[zacatek:konec].split()) + (" ..." if konec < len(text) else "")
+
+
+def interni_poznamky(stav):
+    """Pracovní věty v textech, které appka ukazuje rodině: [(závažnost, kde, úryvek)], závažnost 0 = pokyn k práci,
+    1 = odkaz na pracovní soubory. Poznámky přímých předků appka neukazuje a podněty se nenahrávají, ty se nehlásí."""
+    texty = [(o["jmeno"], o["poznamka"]) for o in osoby(stav).values() if "kekule" not in o]
+    for nadpis, text, podklady, _ in zajimavosti(stav.get("zajimavosti")):
+        texty += [(f"zajímavost „{nadpis}“", nadpis), (f"zajímavost „{nadpis}“", text),
+                  (f"zajímavost „{nadpis}“, podklady", podklady)]
+    if p := pribeh(stav.get("pribeh")):
+        texty += [("příběh rodu", x) for x in (p["nazev"], p["uvod"], p["text"])]
+    nalezy = []
+    for kde, text in texty:
+        for zavaznost, vzor in enumerate((POKYNY_K_PRACI, PRACOVNI_SOUBORY)):
+            if m := vzor.search(text or ""):
+                nalezy.append((zavaznost, kde, uryvek(text, m)))
+                break  # z jednoho textu stačí jedno, to závažnější
+    return sorted(nalezy, key=lambda n: n[0])
+
+
+def vypis_interni_poznamky(nalezy):
+    for zavaznost, nadpis, nejvic in ((0, "INTERNÍ POZNÁMKY, které by rodina v appce viděla", 20),
+                                      (1, "ODKAZY NA PRACOVNÍ SOUBORY, které by rodina v appce viděla", 5)):
+        vybrane = [n for n in nalezy if n[0] == zavaznost]
+        if not vybrane:
+            continue
+        print(f"  {nadpis} ({len(vybrane)}). Nahrání to neblokuje, nic se samo nemaže:")
+        for _, kde, text in vybrane[:nejvic]:
+            print(f"    {kde}: {text}")
+        if len(vybrane) > nejvic:
+            print(f"    ... a dalších {len(vybrane) - nejvic}")
+
+
+def zkontroluj(stav, projekt, url, vyrezy, z_commitu=None):
     """Příběh rodu a obrázky zajímavostí a příběhu před nahráním. vyrezy = obrázky zápisů v balíku {jméno: cesta}.
     Vrací (chyby, upozornění, řádky přehledu). S chybou se nenahrává (rozbitý odkaz do appky nepatří)."""
     chyby, upo, prehled = [], [], []
     seznam = zajimavosti(stav.get("zajimavosti"))
-    _, soubory, ch, up, n = obrazky_zajimavosti([(z[0], z[3]) for z in seznam], projekt, url, [projekt], obsazena=vyrezy)
+    _, soubory, ch, up, n = obrazky_zajimavosti([(z[0], z[3]) for z in seznam], projekt, url, [projekt], obsazena=vyrezy,
+                                                 z_commitu=z_commitu)
     chyby += ch
     upo += up
     p = pribeh(stav.get("pribeh"))
     if p:
-        _, _, ch_p, up_p, n_p = obrazky_pribehu(p, projekt, url, [projekt], obsazena={**vyrezy, **soubory})
+        _, _, ch_p, up_p, n_p = obrazky_pribehu(p, projekt, url, [projekt], obsazena={**vyrezy, **soubory},
+                                                z_commitu=z_commitu)
         chyby += ch_p
         upo += [u for u in up_p if u not in upo]
         obrazku = n_p["soubor"] + n_p["kresba"]
@@ -760,12 +967,73 @@ def nastaveni_nahravani(url, klic):
     ulozene = {}
     if os.path.exists(soubor):
         try:
-            ulozene = json.load(open(soubor, encoding="utf-8"))
+            with open(soubor, encoding="utf-8-sig") as f:  # Poznámkový blok umí přidat BOM
+                ulozene = json.load(f)
         except ValueError as ex:
             sys.exit(f"{soubor} není platný JSON: {ex}")
     url = url or os.environ.get("FAMILYSAGA_URL") or ulozene.get("url") or "https://familysaga.eu"
     klic = klic or os.environ.get("FAMILYSAGA_KLIC") or ulozene.get("klic")
     return url.rstrip("/"), klic
+
+
+def chybi_klic():
+    """Kde klíč vzít a kam ho uložit. Častý omyl ve Windows (jiné jméno souboru) řekne rovnou."""
+    domov = os.path.expanduser("~")
+    soubor = os.path.join(domov, ".familysaga.json")
+    text = ("chybí přístupový klíč. V appce otevřete Nastavení rodokmenu, oddíl Nahrávání z výzkumu, a vytvořte ho."
+            f" Obsah, který appka ukáže, uložte do souboru {soubor} (jméno začíná tečkou)")
+    if os.path.exists(soubor):
+        return text + ". Ten soubor existuje, ale klíč („klic“) v něm není"
+    for jmeno in (".familysaga.json.txt", "familysaga.json", "familysaga.json.txt"):
+        if os.path.exists(os.path.join(domov, jmeno)):
+            return text + (f". Našel jsem tam soubor {jmeno}: přejmenujte ho na .familysaga.json"
+                           + (" (příponu .txt přidává Poznámkový blok a Windows ji schovávají)" if jmeno.endswith(".txt") else ""))
+    return text
+
+
+def over_pristup(url, klic, rod_id):
+    """Půjde do rodokmenu nahrávat? Vrací (překážka, popis, dávky). Překážka: None = půjde, "klic" = chybí nebo neplatí,
+    "ucet" = účet rodokmen nespravuje, "appka" = nejde to zjistit. Klíč se nikde nevypisuje."""
+    if not klic:
+        return "klic", chybi_klic(), []
+    pozadavek = urllib.request.Request(f"{url}/api/rody/{rod_id}/davky",
+                                       headers={"Authorization": f"Bearer {klic}", "User-Agent": "familysaga"})
+    try:
+        with urllib.request.urlopen(pozadavek, timeout=30) as odpoved:
+            return None, "", json.loads(odpoved.read().decode("utf-8"))
+    except urllib.error.HTTPError as ex:
+        telo = ex.read().decode("utf-8", errors="replace")
+        if ex.code == 401:
+            return "klic", ("přístupový klíč neplatí (smazaný, nebo z jiné appky). V appce vytvořte nový: Nastavení"
+                            " rodokmenu, oddíl Nahrávání z výzkumu"), []
+        if ex.code == 403:
+            try:
+                text = " ".join(json.loads(telo).get("chyby") or [])
+            except (ValueError, AttributeError, TypeError):
+                text = ""
+            ucet = re.search(r"patří účtu (.+?) a ten není", text)
+            spravuje = re.search(r"Spravuje: .+?(?=\.$)|Žádný rodokmen nespravuje", text)
+            return "ucet", (f"účet {ucet.group(1) + ' ' if ucet else ''}není správce rodokmenu „{rod_id}“, zkontrolujte označení"
+                            " v adrese" + (f". {spravuje.group(0)}" if spravuje else "")), []
+        return "appka", f"appka na {url} odpověděla chybou {ex.code}", []
+    except (urllib.error.URLError, OSError, ValueError) as ex:
+        return "appka", f"appka na {url} neodpovídá ({getattr(ex, 'reason', ex)})", []
+
+
+class Odesilani:
+    """Balík pro urllib, který při čtení hlásí, kolik už odešlo."""
+
+    def __init__(self, soubor, velikost):
+        self.soubor, self.velikost, self.poslano = soubor, velikost, 0
+        self.naposled = time.monotonic()
+
+    def read(self, n=-1):
+        data = self.soubor.read(n)
+        self.poslano += len(data)
+        if data and time.monotonic() - self.naposled >= 3:
+            self.naposled = time.monotonic()
+            hlas(f"  Odesláno {self.poslano / 1024 / 1024:.0f} z {self.velikost / 1024 / 1024:.0f} MB")
+        return data
 
 
 def nahraj(slozka, rod_id, url, klic, popis, zdroj):
@@ -780,8 +1048,9 @@ def nahraj(slozka, rod_id, url, klic, popis, zdroj):
             z.write(os.path.join(obrazky, jmeno), f"obrazky/{jmeno}", compress_type=zipfile.ZIP_STORED)
     velikost = os.path.getsize(balik)
     adresa = f"{url}/api/rody/{rod_id}/nahrani"
+    hlas(f"Odesílám {velikost / 1024 / 1024:.1f} MB do {url} (appka pak balík zkontroluje a uloží)...")
     with open(balik, "rb") as data:
-        pozadavek = urllib.request.Request(adresa, data=data, method="POST", headers={
+        pozadavek = urllib.request.Request(adresa, data=Odesilani(data, velikost), method="POST", headers={
             "Authorization": f"Bearer {klic}", "Content-Type": "application/zip", "Content-Length": str(velikost),
             "User-Agent": "familysaga"})
         try:
@@ -809,7 +1078,7 @@ def nahraj(slozka, rod_id, url, klic, popis, zdroj):
         strety = vysledek.get("strety") or []
         if strety:
             print(f"    STŘETY ({len(strety)}): tyhle údaje mezitím někdo upravil v appce jinak, nepřepsaly se"
-                  " a čekají na rozhodnutí správce (v appce záložka Změny):")
+                  " a čekají na rozhodnutí správce (v appce Novinky, záložka Čeká na rozhodnutí):")
             for s in strety[:20]:
                 print(f"      {s['cil']} {s['klic']}, {s['pole']}: v appce {s['appka']}, ve výzkumu {s['zdroj']}")
             if len(strety) > 20:
@@ -823,7 +1092,7 @@ def nahraj(slozka, rod_id, url, klic, popis, zdroj):
                   + ". Úřední znak obce jde přidat: familysaga.py erb (osada bez vlastního znaku má znak obce, ke které patří).")
         povolani = chybi.get("povolaniBezIkony") or []
         if povolani:
-            print(f"    IKONY, povolání bez ikony ({len(povolani)}, nahlášeno autorům appky): "
+            print(f"    IKONY, povolání bez vlastní ikony ({len(povolani)}, nahlášeno autorům appky): "
                   + ", ".join(f"{p['povolani']} ({p['osob']})" for p in povolani[:15]) + (" a další" if len(povolani) > 15 else ""))
         # Povolání, které appka nepřečte (moc dlouhý údaj): opravit ve výzkumu, jinak karta ukáže jiný údaj.
         neprectena = chybi.get("povolaniNeprectena") or []
@@ -848,38 +1117,23 @@ def nahraj(slozka, rod_id, url, klic, popis, zdroj):
     return ok
 
 
-def stav_v_appce(projekt, url, klic, rod_id):
+def stav_v_appce(projekt, url, klic, rod_id, head):
     """Má appka poslední stav výzkumu? Vrací (True/False/None, popis); None = nejde zjistit.
     Zdroj každého nahrání nese „stav <commit>“ (commit výzkumu, ze kterého se nahrávalo). Když se od něj
-    nezměnil žádný nahrávaný soubor (data/<SOUBORY>, vyrezy/), appka je aktuální."""
-    if not klic:
-        return None, "chybí klíč (Nastavení rodokmenu, Nahrávání z výzkumu)"
-    pozadavek = urllib.request.Request(f"{url}/api/rody/{rod_id}/davky", headers={"Authorization": f"Bearer {klic}"})
-    try:
-        with urllib.request.urlopen(pozadavek, timeout=30) as odpoved:
-            davky = json.loads(odpoved.read().decode("utf-8"))
-    except urllib.error.HTTPError as ex:
-        return None, f"appka odpověděla {ex.code}: {ex.read().decode('utf-8', errors='replace')[:200]}"
-    except (urllib.error.URLError, OSError) as ex:
-        return None, f"appka na {url} neodpovídá ({getattr(ex, 'reason', ex)})"
-    head = (git(projekt, "rev-parse", "HEAD") or "").strip()
+    nezměnil žádný nahrávaný soubor (data/<SOUBORY>, vyrezy/), appka je aktuální. head = hlava(projekt)."""
+    prekazka, popis, davky = over_pristup(url, klic, rod_id)
+    if prekazka:
+        return None, popis
     if not head:
         return None, "složka výzkumu nemá uložené změny (git)"
-    # Vlastní obrázky zajímavostí a příběhu rodu (řádek *Obrázek:* nebo hlavička obrazek: s cestou) se nahrávají
-    # taky: jejich změna = appka je pozadu.
-    p = pribeh(soubor_v_commitu(projekt, head, "pribeh.md"))
-    obrazky = sorted({h for h in [z[3] for z in zajimavosti(soubor_v_commitu(projekt, head, "zajimavosti.md"))]
-                      + [h for _, h in (p["obrazky"] if p else [])]
-                      for druh, h in [hodnota_obrazku(h)] if druh == "soubor" and not os.path.isabs(h)})
     for d in sorted(davky, key=lambda d: d.get("cas") or "", reverse=True):
         m = re.search(r"stav ([0-9a-f]{40})", d.get("zdroj") or "")
         if not m or git(projekt, "cat-file", "-e", m.group(1) + "^{commit}") is None:
             continue
-        rozdil = git(projekt, "diff", "--name-only", m.group(1), head, "--", *[f"data/{s}" for s in SOUBORY], "vyrezy/",
-                     *[h.replace("\\", "/") for h in obrazky])
-        if rozdil is None:
+        zmena = zmenilo_se(projekt, m.group(1), head)
+        if zmena is None:
             continue
-        if not rozdil.split():
+        if not zmena:
             return True, "appka má všechno, co je ve výzkumu uložené"
         datum = (git(projekt, "log", "-1", "--format=%cI", m.group(1)) or "").strip()[:10]
         return False, f"od posledního nahrání ({datum}) přibyly ve výzkumu změny, které appka ještě nemá"
@@ -892,8 +1146,8 @@ def neprevzate_zmeny(stav, url, klic, rod_id):
     porovnávat a platil by výzkum; nová osoba z appky může stát na místě, kde má výzkum někoho jiného."""
     import zmeny  # až tady: zmeny.py čte výzkum přes tenhle soubor
     try:
-        nove = zmeny.stahni(url, klic, rod_id, zmeny.prevzato_do(stav.get("appka"), rod_id, url)).get("zmeny") or []
-        zbyva, obsazene = zmeny.chybi_ve_vyzkumu(nove, stav)
+        nove = zmeny.stahni(url, klic, rod_id, zmeny.prevzato_do(stav.get("appka"), rod_id, url))
+        zbyva, obsazene = zmeny.chybi_ve_vyzkumu(nove.get("zmeny") or [], stav, appka=nove)
         if not zbyva:
             return None, True
         pozadavek = urllib.request.Request(f"{url}/api/rody/{rod_id}/davky", headers={"Authorization": f"Bearer {klic}"})
@@ -923,9 +1177,10 @@ def vypis_praci(projekt, odmitnuto):
         print("POKYNY V PROJEKTU chybí, bádání pro FamilySaga nic nesbírá. Nabídni je [pokyny-v-projektu] (nastav_projekt.py).")
 
 
-def vypis_nabidky(projekt):
-    """Co by šlo v appce doplnit a matriky to nevyřeší. Bere poslední uložený stav výzkumu, nic neposílá."""
-    commit = (git(projekt, "rev-parse", "HEAD") or "").strip() or None
+def vypis_nabidky(projekt, commit=None):
+    """Co by šlo v appce doplnit a matriky to nevyřeší. Bere poslední uložený stav výzkumu
+    (po nahrání ten, který se nahrál), nic neposílá."""
+    commit = commit or hlava(projekt)
     if commit and git(projekt, "cat-file", "-e", f"{commit}:data/osoby.py") is None:
         commit = None  # výzkum v gitu ještě není uložený: čte se z disku
     stav = nacti_stav(projekt, commit)
@@ -948,7 +1203,7 @@ def vypis_nabidky(projekt):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("projekt", nargs="?", default=".", help="složka výzkumu (obsahuje data/osoby.py)")
-    ap.add_argument("--rod", help="označení rodokmenu z adresy appky (familysaga.eu/rod/<označení>)")
+    ap.add_argument("--rod", help="označení rodokmenu z adresy appky (familysaga.eu/tree/<označení>)")
     ap.add_argument("--ano", action="store_true", help="opravdu nahrát (uživatel to potvrdil)")
     ap.add_argument("--stav", action="store_true",
                     help="jen zjistit, jestli appka má poslední uložený stav výzkumu (nic neposílá); kód 0 = má, 1 = nemá, 2 = nejde zjistit")
@@ -966,16 +1221,17 @@ def main():
     if a.nabidky:
         vypis_nabidky(projekt)
         return
-    rod_id = slug(a.rod)
+    rod_id = oznaceni_rodu(a.rod)
     url, klic = nastaveni_nahravani(a.url, None)
+    commit = hlava(projekt)  # jednou pro celý běh: jiné sezení může mezitím ukládat další commity
     if a.stav:
-        ma, popis = stav_v_appce(projekt, url, klic, rod_id)
+        ma, popis = stav_v_appce(projekt, url, klic, rod_id, commit)
         print(("APPKA JE AKTUÁLNÍ: " if ma else "APPKA JE POZADU: " if ma is False else "NEJDE ZJISTIT: ") + popis + ".")
         if ma is False:
             print("Nabídni uživateli nahrání (vyzkum.py bez --stav ukáže co, s --ano po souhlasu nahraje).")
         sys.exit(0 if ma else 1 if ma is False else 2)
     if a.jen_kdyz_chybi:
-        ma, popis = stav_v_appce(projekt, url, klic, rod_id)
+        ma, popis = stav_v_appce(projekt, url, klic, rod_id, commit)
         if ma is None:
             print(f"POZOR: appka nejspíš NEMÁ poslední data výzkumu, {popis}. Až půjde, pusť tenhle příkaz znovu.")
             sys.exit(2)
@@ -983,15 +1239,29 @@ def main():
             print(f"Appka je aktuální: {popis}.")
             return
         print(f"Appka je pozadu: {popis}. Nahrávám.")
+    # Dřív než se čte historie: uživatel nemá schvalovat nahrání, které nemůže proběhnout.
+    prekazka, proc, _ = over_pristup(url, klic, rod_id)
+    if prekazka and a.ano:
+        sys.exit(f"Nic jsem neposlal: {proc}.")
+    if prekazka:
+        hlas(f"NAHRÁNÍ TEĎ NEPŮJDE: {proc}. Přehled přesto ukážu.")
     docasna = tempfile.mkdtemp(prefix="familysaga-")
     cil = os.path.join(docasna, rod_id)
     try:
-        stav, pridano, zmeneno, aktualizace = historie(projekt)
-        _, obrazky, _ = zapis_xml(rod_id, stav, pridano, zmeneno, aktualizace, cil, projekt)
-        zkopiruj_obrazky(projekt, obrazky, cil)
-        slozka_vyrezu = os.path.join(projekt, "vyrezy")
-        vyrezy = {j: c for j, c in obrazky.items() if os.path.dirname(c) == slozka_vyrezu}
-        chyby, upozorneni, prehled = zkontroluj(stav, projekt, url, vyrezy)
+        stav, pridano, zmeneno, aktualizace = historie(projekt, commit)
+        snimek = os.path.join(docasna, "z-commitu")
+        # Bez gitu (nebo když data ještě nejsou v commitu) jsou data i obrázky z disku.
+        z_gitu = bool(commit and git(projekt, "log", "-1", "--format=%H", commit, "--", "data/"))
+        z_commitu, z_disku = obrazky_z_commitu(projekt, commit, stav, snimek) if z_gitu else ({}, [])
+        hlas("Skládám balík a kontroluju obrázky...")
+        _, obrazky, _ = zapis_xml(rod_id, stav, pridano, zmeneno, aktualizace, cil, projekt, z_commitu)
+        slozky_vyrezu = (os.path.join(projekt, "vyrezy"), os.path.join(snimek, "vyrezy"))
+        vyrezy = {j: c for j, c in obrazky.items() if os.path.dirname(c) in slozky_vyrezu}
+        chyby, upozorneni, prehled = zkontroluj(stav, projekt, None if prekazka == "appka" else url, vyrezy, z_commitu)
+        if z_disku:
+            upozorneni.append(f"{pocet(len(z_disku), 'obrázek není uložený', 'obrázky nejsou uložené', 'obrázků není uložených')}"
+                              f" ve výzkumu (commit), beru, co je teď na disku: {', '.join(z_disku[:5])}"
+                              + (f" a dalších {len(z_disku) - 5}" if len(z_disku) > 5 else "") + ".")
 
         lide = osoby(stav)
         predku = sum(1 for o in lide.values() if "kekule" in o)
@@ -1007,6 +1277,7 @@ def main():
             print(f"  Upozornění: {bez_vyrezu} zápisů nemá výřez ve složce vyrezy/, nahrají se bez obrázku.")
         for u in upozorneni:
             print(f"  Upozornění: {u}")
+        vypis_interni_poznamky(interni_poznamky(stav))
         if chyby:
             print(f"  CHYBY ({len(chyby)}), kvůli kterým nic nepošlu. Oprav je ve výzkumu (data/zajimavosti.md, data/pribeh.md):")
             for c in chyby:
@@ -1020,7 +1291,7 @@ def main():
         print("  O žijících osobách appka uloží jen jméno, rok narození a povolání.")
 
         smi = True
-        if klic:
+        if not prekazka:
             text_zmen, smi = neprevzate_zmeny(stav, url, klic, rod_id)
             if text_zmen:
                 print(f"  ZMĚNY Z APPKY: {text_zmen}.")
@@ -1028,25 +1299,30 @@ def main():
         if chyby:
             if a.ano:
                 sys.exit("Nic jsem neposlal: výzkum má chyby (viz výše).")
-            print(f"Nic jsem neposlal. Cíl: {url}/rod/{rod_id}. Po opravě chyb ukaž přehled znovu a s --ano nahraj.")
+            print(f"Nic jsem neposlal. Cíl: {url}/tree/{rod_id}. Po opravě chyb ukaž přehled znovu a s --ano nahraj.")
             return
         if not a.ano:
-            print(f"Zatím jsem nic neposlal. Cíl: {url}/rod/{rod_id}. Až to uživatel potvrdí, spusť znovu s --ano.")
+            print(f"Zatím jsem nic neposlal. Cíl: {url}/tree/{rod_id}. "
+                  + (f"NAHRÁNÍ TEĎ NEPŮJDE: {proc}. Nejdřív to vyřeš, pak ukaž přehled znovu." if prekazka else
+                     "NAHRÁNÍ TEĎ NEPŮJDE: nejdřív převezmi změny z appky do výzkumu (zmeny.py)." if not smi else
+                     "Klíč i přístup k rodokmenu jsou v pořádku. Až to uživatel potvrdí, spusť znovu s --ano."))
             return
-        if not klic:
-            sys.exit("Chybí klíč. V appce: Nastavení rodokmenu, Nahrávání z výzkumu, vytvořit klíč. Appka ukáže obsah"
-                     " souboru .familysaga.json: uložte ho do své domovské složky.")
         if not smi:
             sys.exit("Nic jsem neposlal: nejdřív převezmi změny z appky do výzkumu (zmeny.py), ulož je a potvrď převzetí.")
         popis = posledni["popis"] if posledni else None
         zdroj = f"vyzkum.py, výzkum {posledni['id']}" if posledni else "vyzkum.py"
         # Commit výzkumu, ze kterého se nahrává: podle něj --stav pozná, že appka je aktuální.
-        if head := (git(projekt, "rev-parse", "HEAD") or "").strip():
-            zdroj += f", stav {head}"
+        if commit:
+            zdroj += f", stav {commit}"
+        zkopiruj_obrazky(projekt, obrazky, cil)  # až tady: přehled je nepotřebuje a trvá to
         if not nahraj(cil, rod_id, url, klic, popis, zdroj):
             sys.exit(1)
         if not a.jen_kdyz_chybi:  # háček po commitu nabídky nevypisuje, chodil by s nimi po každém uložení
-            vypis_nabidky(projekt)
+            vypis_nabidky(projekt, commit)
+        nova = hlava(projekt)
+        if commit and nova != commit and zmenilo_se(projekt, commit, nova) is not False:
+            print(f"POZOR: nahrál se stav {commit[:7]}, mezitím přibyly ve výzkumu další změny. Appka je zatím nemá,"
+                  " pusť nahrání znovu.")
     finally:
         shutil.rmtree(docasna, ignore_errors=True)
 

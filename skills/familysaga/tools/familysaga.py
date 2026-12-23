@@ -383,7 +383,7 @@ def prilezitosti(data, strom, odmitnuto=()):
     chybi_linie = sorted((k, podle[i]) for i, k in kekule.items() if 8 <= k <= 15 and k not in linie)
     if chybi_linie:
         ven.append(("Rody (linie příjmení)", f"bez názvu a popisu je {len(chybi_linie)} linií: {jmena(chybi_linie, 8)}"))
-    vzory = [re.compile(s.get("re") or re.escape(s["nazev"]), re.I) for s in strom["stavby"] if s["druh"] != "kostel"]
+    vzory = [nabidky.vzor_stavby(s["nazev"], s.get("re")) for s in strom["stavby"] if s["druh"] != "kostel"]
     if domy := nabidky.nabidka_domu([(o.get("jmeno"), seznam(o.get("fakta"))) for _, o in zemreli], vzory, odmitnuto):
         ven.append(("Domy předků", domy))
     if not strom["doklady"]:
@@ -541,7 +541,7 @@ def sestav(data, strom, slozka, popis):
     """Zapíše balík do <slozka>/familysaga-balik a ZIP vedle něj. Vrací (cesta k ZIP, rod, počet změn)."""
     rod = str(data.get("rod") or "").strip()
     if not ID.match(rod):
-        raise Chyba("V rodokmen.json chybí „rod“: označení rodokmenu z adresy appky (familysaga.eu/rod/<označení>).")
+        raise Chyba("V rodokmen.json chybí „rod“: označení rodokmenu z adresy appky (familysaga.eu/tree/<označení>).")
     cil = os.path.join(slozka, "familysaga-balik")
     shutil.rmtree(cil, ignore_errors=True)
     os.makedirs(os.path.join(cil, "obrazky"))
@@ -662,13 +662,13 @@ def posli(balik, rod, url, klic):
         print(f"Appka už tahle data má (nahrání {v['davka']}), nic se nezměnilo.")
     elif ok:
         z = v.get("zmeny") or {}
-        print(f"NAHRÁNO do {url}/rod/{rod}: {v['osob']} osob, {v['zapisu']} dokladů, {v['obrazku']} obrázků.")
+        print(f"NAHRÁNO do {url}/tree/{rod}: {v['osob']} osob, {v['zapisu']} dokladů, {v['obrazku']} obrázků.")
         if z:
             print(f"  osoby: nové {z['noveOsoby']}, změněné {z['zmeneneOsoby']}, odebrané {z['odebraneOsoby']};"
                   f" doklady: nové {z['noveZapisy']}, změněné {z['zmeneneZapisy']}, odebrané {z['odebraneZapisy']}")
         for s in (v.get("strety") or [])[:20]:
             print(f"  STŘET: {s['cil']} {s['klic']}, {s['pole']}: v appce {s['appka']}, v převodu {s['zdroj']}."
-                  " Hodnota z appky zůstala, rozhodne správce v záložce Změny.")
+                  " Hodnota z appky zůstala, rozhodne správce v Novinkách, v záložce Čeká na rozhodnutí.")
     else:
         print("Appka balík ODMÍTLA, v appce se nic nezměnilo:")
         for c in v.get("chyby", []):
@@ -692,7 +692,7 @@ def vypis_chybi(c):
         for e in cekaji:
             print(f"  {e['obec']} (návrh {e['navrh']})")
     if povolani:
-        print("\nPOVOLÁNÍ BEZ IKONY (appka to už nahlásila provozovateli, ikony dokreslujeme; uživatel nic dělat nemusí):")
+        print("\nPOVOLÁNÍ BEZ VLASTNÍ IKONY (appka to už nahlásila provozovateli, ikony dokreslujeme; uživatel nic dělat nemusí):")
         for p in povolani:
             print(f"  {p['povolani']}: {p['osob']}x, např. {', '.join(p['priklady'])}")
     neprectena = c.get("povolaniNeprectena") or []
@@ -928,7 +928,7 @@ def main():
             raise Chyba("Chybí klíč. V appce: Nastavení rodokmenu, Nahrávání z výzkumu, vytvořit klíč. Appka ukáže obsah"
                         " souboru .familysaga.json: uložte ho do své domovské složky.")
         if not arg.ano:
-            print(f"Zatím jsem nic neposlal. Cíl: {url}/rod/{rod}. Až to uživatel potvrdí, spusť znovu s --ano.")
+            print(f"Zatím jsem nic neposlal. Cíl: {url}/tree/{rod}. Až to uživatel potvrdí, spusť znovu s --ano.")
             return 0
         if not posli(balik, rod, url, klic):
             return 1

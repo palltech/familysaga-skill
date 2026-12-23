@@ -16,6 +16,7 @@ KLIC = re.compile(r"^[a-z0-9][a-z0-9-]{0,80}$")
 # „* 1. 2. 1900 Litomyšl čp. 512“ -> Litomyšl. Jen narození, křest, sňatek a úmrtí: tam je obec v 1. pádě.
 UDALOST = ("*", "~", "×", "†")
 MISTO = re.compile(r"(?:\d{4}|\?)\s+([A-ZÁČĎÉĚÍŇÓŘŠŤÚŮÝŽ][^,;(]*?)(?:\s+čp\.|\s+č\.\s*p\.|,|;|\(|$)")
+DRUHY_DOMU = ("dům", "domek", "chalupa", "statek", "usedlost", "grunt", "mlýn", "hospoda", "hostinec", "kovárna", "škola", "fara", "dvůr")
 DUM = re.compile(r"(?:\d{4}|\?)\s+([A-ZÁČĎÉĚÍŇÓŘŠŤÚŮÝŽ][^,;(]*?)\s+(?:čp\.|č\.\s*p\.)\s*(\d+)")
 
 
@@ -62,6 +63,21 @@ def mista_z_faktu(fakta):
     for f in fakta:
         if f.startswith(UDALOST) and (m := MISTO.search(f)):
             yield m.group(1).strip()
+
+
+def vzor_stavby(nazev, vyraz=None):
+    """Výraz, podle kterého se dům pozná v údajích. Bez vlastního (dům zapsaný ručně v appce ho nemá) z názvu:
+    „Dům čp. 5 v Lipnici“ je i „Lipnice čp. 5“. Stejně to dělá appka."""
+    m = None if vyraz else re.search(r"\bč\.?\s*p\.?\s*(\d+)", nazev, re.I)
+    if not m:
+        return re.compile(vyraz or re.escape(nazev), re.I)
+    slova = re.findall(r"\w+", nazev[:m.start()] + " " + nazev[m.end():])
+    # Obec = slova od posledního velkého písmena po předložce („v Nové Vsi“), jinak od prvního, které není druh domu.
+    od = next((i + 1 for i, s in enumerate(slova) if s in ("v", "ve", "na") and slova[i + 1:i + 2] and slova[i + 1][0].isupper()), None)
+    if od is None:
+        od = next((i for i, s in enumerate(slova) if s[0].isupper() and s.lower() not in DRUHY_DOMU), len(slova))
+    obec = r"\s+".join(r"V(?:es|s[ií])\w*" if s.lower() in ("ves", "vsi") else re.escape(s if len(s) < 4 else s[:max(3, len(s) - 3)]) + r"\w*" for s in slova[od:])
+    return re.compile((rf"(?<!\w){obec}[^,;\d]{{0,20}}" if obec else r"(?<!\w)") + rf"č\.?\s*p\.?\s*{m.group(1)}(?!\d)", re.I)
 
 
 def domy(osoby, vzory):
@@ -114,7 +130,7 @@ def nabidky_vyzkumu(stav, lide, odmitnuto=()):
         ven.append(("rody", "Rody", f"bez názvu nebo popisu je {len(chybi)} linií: {', '.join(chybi)}."
                     " Zapisuje se do LINES v data/osoby.py."))
 
-    stavby = [re.compile(s.get("re") or re.escape(n), re.I) for n, s in (stav.get("stavby") or {}).items()
+    stavby = [vzor_stavby(n, s.get("re")) for n, s in (stav.get("stavby") or {}).items()
               if s.get("druh") != "kostel"]
     if text := nabidka_domu([(o["jmeno"], o["fakta"]) for k, o in predci if not zije(o, k)], stavby, odmitnuto):
         ven.append(("domy-predku", "Domy předků", text + ". Zapisuje se do data/stavby.json."))

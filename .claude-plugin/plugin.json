@@ -1,7 +1,7 @@
 {
   "name": "familysaga",
   "description": "Převede rodokmen z tabulek, dokumentů, poznámek a fotek do rodinného archivu FamilySaga, pomůže ho doplnit, nahraje i výzkum z nástroje Rodokmen, naváže bádáním na rodokmen, který už ve FamilySaga je, a převezme změny od rodiny.",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "author": {
     "name": "FamilySaga"
   },

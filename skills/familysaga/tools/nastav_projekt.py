@@ -54,6 +54,15 @@ Co se našlo, koho z předků se to týká a jestli se to rodiny dotklo. Když t
 *Rozvést:* co by stálo za dohledání, třeba co se tehdy dělo v kraji.
 *Schváleno:* DD. MM. RRRR
 ```""",
+"""### Povolání a obrázky
+
+Dělej to samo, bez ptaní. Appka vybírá ikonu podle slova v povolání a kresbu podle slov v zajímavosti.
+
+- U každého předka, u kterého zápis uvádí povolání nebo službu, ho zapiš do faktů: povolání na začátek a obvyklým slovem,
+  potom místo a rok („textilní dělnice ve Lhotě (1950)“). Co přesně dělal, patří za to. Obor nevynechávej: „dělník“ je málo.
+- Co appce chybí (ikona povolání, kresba k zajímavosti), pozná při nahrání sama a pošle to bez jmen autorům appky, ti to
+  dokreslí. Obrázek sám nevyráběj a povolání ani nadpis kvůli němu neměň. Po nahrání jednou větou řekni, co je nahlášené.
+- Když appka vypíše povolání, které nepřečetla, oprav jeho tvar ve výzkumu a řekni to.""",
 """### Doporučení z praxe
 
 Zkušenosti z bádání s AI. Doplňují nástroj Rodokmen. Když si odporují, platí on; u šetrnosti k archivům to přísnější.
@@ -206,7 +215,7 @@ def nastaveni(text, zapnout):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("slozka", help="složka výzkumu nástroje Rodokmen")
-    ap.add_argument("--rod", help="označení rodokmenu z adresy appky (familysaga.eu/rod/<označení>)")
+    ap.add_argument("--rod", help="označení rodokmenu z adresy appky (familysaga.eu/tree/<označení>)")
     volba = ap.add_mutually_exclusive_group()
     volba.add_argument("--hlidac-zajimavosti", action="store_true", help="zapnout i připomínku na konci práce (Claude Code)")
     volba.add_argument("--bez-hlidace", action="store_true", help="připomínku vypnout, pokyny nechat")
@@ -226,7 +235,7 @@ def main():
 
     # Všechno nejdřív spočítat, teprve potom zapisovat: chyba v jednom souboru nenechá druhý napůl.
     puvodni = cti(claude_md) if os.path.isfile(claude_md) else ""
-    novy = odeber(puvodni) if a.odebrat else vloz(puvodni, vyzkum.slug(a.rod) if a.rod else None)
+    novy = odeber(puvodni) if a.odebrat else vloz(puvodni, vyzkum.oznaceni_rodu(a.rod) if a.rod else None)
     menit_hlidac = a.hlidac_zajimavosti or a.bez_hlidace or a.odebrat
     s_puvodni = cti(sett) if os.path.isfile(sett) else ""
     s_novy = nastaveni(s_puvodni, a.hlidac_zajimavosti) if menit_hlidac else s_puvodni

@@ -4,7 +4,7 @@
 Použití (v prázdné složce, kde bude výzkum):
     python -I -X utf8 <skill>/tools/navaz.py . --rod novakovi
 
---rod je označení rodokmenu z adresy appky (familysaga.eu/rod/<označení>). Adresa appky a přístupový klíč:
+--rod je označení rodokmenu z adresy appky (familysaga.eu/tree/<označení>). Adresa appky a přístupový klíč:
 proměnné FAMILYSAGA_URL a FAMILYSAGA_KLIC, jinak soubor ~/.familysaga.json (vytvoří ho appka v Nastavení
 rodokmenu, oddíl Nahrávání z výzkumu). Stahovat smí jen správce rodokmenu.
 
@@ -300,7 +300,7 @@ def stav_md(rod, rod_id, url, cil):
     oddil = "\n".join([
         "## Navázáno na rodokmen ve FamilySaga",
         "",
-        f"- {dnes.day}. {dnes.month}. {dnes.year} převzato z {url}/rod/{rod_id} (nástroj navaz.py převodního skillu):",
+        f"- {dnes.day}. {dnes.month}. {dnes.year} převzato z {url}/tree/{rod_id} (nástroj navaz.py převodního skillu):",
         f"  {predku} předků, {len(rod['osoby']) - predku} dalších příbuzných, {len(rod['zapisy'])} zápisů a dokladů.",
         "- Osoby mají v `data/osoby.py` své `id` z appky. **Neměnit a nemazat**, jinak appka osobu založí znovu.",
         "  Nově dohledaný předek se zapíše běžně pod svým číslem, bez `id`.",
@@ -387,7 +387,7 @@ def co_brani(cil):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("slozka", nargs="?", default=".", help="prázdná složka, kde bude výzkum")
-    ap.add_argument("--rod", help="označení rodokmenu z adresy appky (familysaga.eu/rod/<označení>)")
+    ap.add_argument("--rod", help="označení rodokmenu z adresy appky (familysaga.eu/tree/<označení>)")
     ap.add_argument("--archiv", help="místo stahování použít archiv rodokmenu stažený z appky (ZIP)")
     ap.add_argument("--url", help="adresa appky (jinak FAMILYSAGA_URL, ~/.familysaga.json, https://familysaga.eu)")
     a = ap.parse_args()
@@ -412,7 +412,7 @@ def main():
             if not os.path.isfile(archiv):
                 sys.exit(f"Archiv {archiv} neexistuje. Nic jsem nezměnil.")
         else:
-            rod_id = vyzkum.slug(a.rod)
+            rod_id = vyzkum.oznaceni_rodu(a.rod)
             archiv = os.path.join(docasna, "rod.zip")
             stahni(url, klic, f"/api/rody/{rod_id}/stazeni", archiv)
         try:
@@ -423,10 +423,10 @@ def main():
         rod = precti(koren)
         if a.archiv:
             rod_id = vyzkum.slug(koren.get("id") or "")
-            if not rod_id or (a.rod and vyzkum.slug(a.rod) != rod_id):
+            if not rod_id or (a.rod and vyzkum.oznaceni_rodu(a.rod) != rod_id):
                 sys.exit(f"Archiv patří k rodokmenu „{koren.get('id')}“, ne k „{a.rod}“. Nic jsem nezměnil.")
         if not rod["osoby"]:
-            sys.exit(f"Rodokmen {url}/rod/{rod_id} je zatím prázdný, není na co navázat. Nic jsem nezměnil.")
+            sys.exit(f"Rodokmen {url}/tree/{rod_id} je zatím prázdný, není na co navázat. Nic jsem nezměnil.")
         # Čas poslední změny v appce: převzatý stav ji už obsahuje, výzkum se na ni příště nemá ptát znovu.
         try:
             posledni = None if a.archiv else stahni(url, klic, f"/api/rody/{rod_id}/zmeny/pro-vyzkum").get("posledni")
@@ -444,7 +444,7 @@ def main():
         shutil.rmtree(docasna, ignore_errors=True)
 
     predku = [o["kekule"] for o in rod["osoby"] if o["kekule"] is not None]
-    print(f"Převzato z {'archivu ' + archiv if a.archiv else f'{url}/rod/{rod_id}'} do {cil}:")
+    print(f"Převzato z {'archivu ' + archiv if a.archiv else f'{url}/tree/{rod_id}'} do {cil}:")
     print(f"  {len(predku)} předků v {max(predku, default=0).bit_length()} generacích, {len(rod['osoby']) - len(predku)}"
           f" dalších příbuzných, {len(rod['zapisy'])} zápisů a dokladů, {obrazku} obrázků, {len(rod['mista'])} míst.")
     doplnit = [o["jmeno"] for o in rod["osoby"] if "(doplňte)" in o["jmeno"]]
