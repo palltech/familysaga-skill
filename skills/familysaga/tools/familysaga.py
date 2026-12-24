@@ -69,12 +69,40 @@ def nacti(cesta):
         raise Chyba(f"{cesta} není platný JSON: {ex}")
 
 
+def seznam_fotek(o):
+    """Pole fotky u osoby: seznam, nebo rovnou jedna fotka."""
+    f = o.get("fotky") or []
+    return f if isinstance(f, list) else [f]
+
+
 def otisk(x):
     return hashlib.sha256(json.dumps(x, ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()[:16]
 
 
 def seznam(x):
     return [str(i).strip() for i in (x or []) if str(i).strip()]
+
+
+def idcka(x):
+    """Pole partner a sourozenec: jedno id, nebo seznam."""
+    return seznam([x] if isinstance(x, str) else x)
+
+
+def vazby_osoby(oid, podle, kekule, vztah, partneri, sourozenci):
+    """Vazby příbuzného pro appku: čí je dítě, partner a sourozenec (jen lidé, kteří se přenášejí)."""
+    def je(i):
+        return i in kekule or i in vztah
+
+    def rodice(i):
+        return [podle[i][r] for r in ("otec", "matka") if podle[i].get(r) and je(podle[i][r])]
+    # Druhý rodič společného dítěte je partner, i když to nikdo nenapsal.
+    druzi = {r for d in podle if je(d) and oid in rodice(d) for r in rodice(d) if r != oid}
+    # Mezi dvěma příbuznými stačí vazba u jednoho z nich.
+    v = [("rodic", r) for r in rodice(oid)]
+    v += [("partner", r) for r in sorted(partneri.get(oid, set()) | druzi) if r in kekule or (r in vztah and oid < r)]
+    v += [("sourozenec", r) for r in sorted(sourozenci.get(oid, set()))
+          if (r in kekule or (r in vztah and oid < r)) and not set(rodice(oid)) & set(rodice(r))]
+    return [x for i, x in enumerate(v) if x[1] not in [y[1] for y in v[:i]]]
 
 
 # ---------- rozbor a kontrola ----------
@@ -113,6 +141,13 @@ def rozbor(data, slozka, url=None):
                 chyby.append(f"osoba „{oid}“ je sama sobě rodičem.")
             elif podle[r].get("pohlavi") and podle[r]["pohlavi"] != chci:
                 upo.append(f"osoba „{oid}“: {role} „{r}“ má jiné pohlaví, než role čeká.")
+        chyby += vyzkum.chyby_vzpominek(f"osoba „{oid}“", o.get("vzpominky") or [])
+        for role in ("partner", "sourozenec"):
+            for r in idcka(o.get(role)):
+                if r not in podle:
+                    chyby.append(f"osoba „{oid}“: {role} „{r}“ v souboru není.")
+                elif r == oid:
+                    chyby.append(f"osoba „{oid}“ je sama sobě: {role}.")
     vychozi = data.get("vychozi")
     if vychozi not in podle:
         chyby.append(f"výchozí osoba („vychozi“: „{vychozi}“) v souboru není.")
@@ -141,6 +176,14 @@ def rozbor(data, slozka, url=None):
     if chyby:
         return chyby, upo, None
 
+    # Partneři a sourozenci platí z obou stran, ať je zapsaný u kohokoli.
+    partneri, sourozenci = {}, {}
+    for oid, o in podle.items():
+        for role, kam in (("partner", partneri), ("sourozenec", sourozenci)):
+            for r in idcka(o.get(role)):
+                kam.setdefault(oid, set()).add(r)
+                kam.setdefault(r, set()).add(oid)
+
     vztah, mimo = {}, []
     for oid, o in podle.items():
         if oid in kekule:
@@ -154,10 +197,27 @@ def rozbor(data, slozka, url=None):
             continue
         # Dítě předka, které samo předkem není = sourozenec předka o generaci níž.
         rodic = next((kekule[o[r]] for r in ("otec", "matka") if o.get(r) in kekule), None)
-        if rodic is not None and rodic >= 2:
-            vztah[oid] = rodic // 2
+        if rodic is not None:
+            vztah[oid] = max(rodic // 2, 1)
         else:
             mimo.append(oid)
+    # Manželé, děti a sourozenci příbuzných patří ke stejnému předkovi jako ten, přes koho jsou v rodině.
+    while mimo:
+        nalezeno = {}
+        for oid in mimo:
+            o = podle[oid]
+            blizci = [o[r] for r in ("otec", "matka") if o.get(r)] + sorted(partneri.get(oid, set()) | sourozenci.get(oid, set()))
+            # Druhý rodič dítěte, které už v rodině je (třeba druhá manželka jen jako matka nevlastního bratra).
+            blizci += [x[r] for x in podle.values() if oid in (x.get("otec"), x.get("matka"))
+                       for r in ("otec", "matka") if x.get(r) not in (None, "", oid)]
+            ke = next((b for b in blizci if b in kekule or b in vztah), None)
+            if ke is not None:
+                nalezeno[oid] = kekule.get(ke) or vztah[ke]
+        if not nalezeno:
+            break
+        vztah.update(nalezeno)
+        mimo = [i for i in mimo if i not in nalezeno]
+    vazby = {oid: v for oid in vztah if (v := vazby_osoby(oid, podle, kekule, vztah, partneri, sourozenci))}
     for oid in mimo:
         upo.append(f"osoba „{oid}“ ({podle[oid].get('jmeno')}) není předek ani nepatří k žádnému předkovi (patri_k): do appky se nepřenese.")
 
@@ -197,6 +257,12 @@ def rozbor(data, slozka, url=None):
     for k in doklady:
         if k not in pouzite:
             upo.append(f"doklad „{k}“ nepatří k žádné osobě (pole „doklady“ u osoby).")
+
+    # Fotky lidí: první je portrét. Soubory jsou relativně ke složce, do balíku jdou jako ostatní obrázky.
+    fotky, soubory_fotek, ch = vyzkum.fotky_osob(
+        {oid: (str(o.get("jmeno")), seznam_fotek(o)) for oid, o in podle.items() if o.get("fotky")}, slozka,
+        {jmeno: cesta for cesta, jmeno in obrazky.values()})
+    chyby += ch
 
     # Místa.
     mista = {}
@@ -280,7 +346,7 @@ def rozbor(data, slozka, url=None):
     hodnoty, soubory, ch, up, _ = vyzkum.obrazky_zajimavosti(
         [(str(z.get("nazev") or "?"), z.get("obrazek")) for z in zajimavosti], slozka,
         (url or nastaveni()[0]).rstrip("/"), [slozka, os.getcwd()],
-        obsazena={jmeno: cesta for cesta, jmeno in obrazky.values()})
+        obsazena={**{jmeno: cesta for cesta, jmeno in obrazky.values()}, **soubory_fotek})
     chyby += ch
     upo += up
 
@@ -289,7 +355,7 @@ def rozbor(data, slozka, url=None):
     if pribeh:
         pribeh["text"], soubory_pribehu, ch, up, n = vyzkum.obrazky_pribehu(
             pribeh, slozka, (url or nastaveni()[0]).rstrip("/"), [slozka, os.getcwd()],
-            obsazena={**{jmeno: cesta for cesta, jmeno in obrazky.values()}, **soubory})
+            obsazena={**{jmeno: cesta for cesta, jmeno in obrazky.values()}, **soubory_fotek, **soubory})
         pribeh["obrazku"] = n["soubor"] + n["kresba"]
         chyby += ch
         upo += [u for u in up if u not in upo]
@@ -300,7 +366,8 @@ def rozbor(data, slozka, url=None):
             upo.append(f"osoba „{oid}“ ({o.get('jmeno')}) nemá rok narození ani úmrtí: appka ji vezme jako žijící a nechá jen jméno."
                        " Zeptej se, jestli žije. Když ne, dej jí roky „† ?“ nebo známé roky.")
 
-    strom = {"podle": podle, "kekule": kekule, "vztah": vztah, "doklady": doklady, "obrazky": obrazky,
+    strom = {"podle": podle, "kekule": kekule, "vztah": vztah, "vazby": vazby, "doklady": doklady, "obrazky": obrazky,
+             "fotky": fotky, "soubory_fotek": soubory_fotek,
              "mista": mista, "stavby": stavby, "rody": sorted(rody), "pribeh": pribeh,
              "zajimavosti": list(zip(zajimavosti, hodnoty)), "obrazky_zajimavosti": soubory,
              "obrazky_pribehu": soubory_pribehu}
@@ -392,6 +459,8 @@ def prilezitosti(data, strom, odmitnuto=()):
         bez_obr = [k for k, d in strom["doklady"].items() if not d.get("obrazek")]
         if bez_obr:
             ven.append(("Rodinné doklady", f"{len(bez_obr)} dokladů nemá obrázek: " + ", ".join(bez_obr[:6])))
+    if not strom["fotky"]:
+        ven.append(("Fotky lidí", "žádná fotka: stačí po jedné, první je portrét na kartě ve stromu i v detailu."))
     if not data.get("zajimavosti"):
         ven.append(("Příběhy a zajímavosti", "žádný příběh: rodinné vzpomínky, vojna, stěhování, řemeslo, dům."))
     elif not any(z.get("obrazek") for z in data["zajimavosti"] if isinstance(z, dict)):
@@ -553,7 +622,9 @@ def sestav(data, strom, slozka, popis):
     for oid, o in podle.items():
         if oid in kekule or oid in vztah:
             obsah["osoba:" + oid] = otisk([o.get(k) for k in ("jmeno", "roky", "stav", "pohlavi", "fakta", "sourozenci", "poznamka", "doklady")]
-                                          + [kekule.get(oid), vztah.get(oid)])
+                                          + [kekule.get(oid), vztah.get(oid)] + ([o["fotky"]] if o.get("fotky") else [])
+                                          + ([strom["vazby"][oid]] if strom["vazby"].get(oid) else [])
+                                          + ([{"vzpominky": o["vzpominky"]}] if o.get("vzpominky") else []))
     for k, d in strom["doklady"].items():
         obsah["doklad:" + k] = otisk(d)
     zmeny = [k for k, h in obsah.items() if stav["polozky"].get(k, {}).get("otisk") != h]
@@ -591,9 +662,15 @@ def sestav(data, strom, slozka, popis):
             el(e, "fakt", f)
         for s in seznam(o.get("sourozenci")):
             el(e, "sourozenec", s)
+        for druh, koho in strom["vazby"].get(oid, []):
+            el(e, "vazba", druh=druh, osoba=koho)
         el(e, "poznamka", o.get("poznamka"))
+        for text, kdo, kdy in map(vyzkum.vzpominka, o.get("vzpominky") or []):
+            el(e, "vzpominka", text, kdo=kdo, kdy=kdy)
         for k in seznam(o.get("doklady")):
             el(e, "zapis", ref=k)
+        for jmeno, popisek, rok in strom["fotky"].get(oid, []):
+            el(e, "fotka", popisek, obrazek=jmeno, rok=rok)
     el(koren, "svazky")
     zapisy = el(koren, "zapisy")
     for k, d in strom["doklady"].items():
@@ -613,7 +690,7 @@ def sestav(data, strom, slozka, popis):
         el(e, "nazev", z.get("nazev"))
         el(e, "text", z.get("text"))
         el(e, "podklady", z.get("podklady"))
-    for jmeno, cesta in {**strom["obrazky_zajimavosti"], **strom["obrazky_pribehu"]}.items():
+    for jmeno, cesta in {**strom["obrazky_zajimavosti"], **strom["obrazky_pribehu"], **strom["soubory_fotek"]}.items():
         shutil.copyfile(cesta, os.path.join(cil, "obrazky", jmeno))
     mista = el(koren, "mista")
     for n, (lat, lon) in sorted(strom["mista"].items()):

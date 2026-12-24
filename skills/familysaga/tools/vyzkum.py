@@ -44,6 +44,8 @@ PRIPONY_OBRAZKU = {".jpg": b"\xff\xd8\xff", ".jpeg": b"\xff\xd8\xff", ".png": b"
 BEZ_OBRAZKU = {"žádný", "zadny", "žádná", "zadna", "žádné", "zadne", "bez obrázku", "bez obrazku"}
 KRESBA = re.compile(r"^[a-z][a-z0-9_]*(-\d{1,3})?$")
 NEJVIC_OBRAZEK = 25 * 1024 * 1024
+# Fotky osoby (docs/format-xml.md, element fotka): stejné hranice hlídá appka (FotkaOsoby.cs).
+NEJVIC_FOTEK, NEJVIC_POPISEK, NEJVIC_ROK = 10, 300, 40
 
 
 def git(projekt, *args, binarne=False):
@@ -178,7 +180,9 @@ def osoby(stav):
         vysledek[o.get("id") or f"k{n}"] = dict(kekule=n, jmeno=o.get("n", "?"), roky=o.get("y", ""), stav=o.get("st", "unk"),
                                  pohlavi=pohlavi or "", fakta=list(o.get("f", [])), poznamka=o.get("note", ""),
                                  zapisy=list(o.get("r", [])), sourozenci=list(o.get("sib", [])),
-                                 **{k: list(o[k]) for k in ("dok", "poradi") if k in o})
+                                 **{k: list(o[k]) for k in ("dok", "poradi") if k in o},
+                                 **{k: list(o[k]) for k in ("fotky", "vzpominky") if o.get(k)})
+    id_cisla = {o["kekule"]: oid for oid, o in vysledek.items()}  # vazby smí předka jmenovat číslem
     for o in stav["SIDE"] or []:
         # Osoba převzatá z appky (má y nebo f zvlášť) nese jméno přesně, i s „(?)“ u nejistého čtení: nedělí se.
         jmeno, roky, doplnek = (o.get("n", "?").strip(), None, None) if "y" in o or "f" in o else rozdel_jmeno(o.get("n", "?"))
@@ -192,8 +196,51 @@ def osoby(stav):
         vysledek[oid] = dict(vztah=k, jmeno=jmeno, roky=roky or "", stav=o.get("st", ""), pohlavi=o.get("sex", ""),
                              fakta=fakta, poznamka=o.get("t", ""),
                              zapisy=list(o.get("r", [])),
-                             **{k: list(o[v]) for k, v in (("sourozenci", "sib"), ("dok", "dok"), ("poradi", "poradi")) if v in o})
+                             **{k: list(o[v]) for k, v in (("sourozenci", "sib"), ("dok", "dok"), ("poradi", "poradi")) if v in o},
+                             **({"vazby": [(d, id_cisla.get(kdo, f"k{kdo}") if isinstance(kdo, int) else kdo) for d, kdo in o["vazby"]]}
+                                if o.get("vazby") else {}),
+                             **{k: list(o[k]) for k in ("fotky", "vzpominky") if o.get(k)})
     return vysledek
+
+
+NEJVIC_VZPOMINEK, NEJVIC_TEXT_VZPOMINKY, NEJVIC_KDO, NEJVIC_KDY = 30, 3000, 100, 40
+
+
+def vzpominka(v):
+    """Jedna vzpomínka (vzpominky v data/osoby.py nebo v rodokmen.json) -> (text, kdo, kdy), srovnaná stejně jako v appce."""
+    v = {"text": v} if isinstance(v, str) else v
+    text = "\n".join(r.strip() for r in str(v.get("text") or "").replace("\r\n", "\n").replace("\r", "\n").split("\n"))
+    return (re.sub(r"\n{3,}", "\n\n", text).strip(), *(" ".join(str(v.get(k) or "").split()) or None for k in ("kdo", "kdy")))
+
+
+def chyby_vzpominek(kdo, vzpominky):
+    chyby, v = [], [vzpominka(x) for x in vzpominky]
+    if len(v) > NEJVIC_VZPOMINEK:
+        chyby.append(f"{kdo}: vzpomínek je {len(v)}, appka jich vezme nejvýš {NEJVIC_VZPOMINEK}.")
+    if any(not t for t, _, _ in v):
+        chyby.append(f"{kdo}: vzpomínka nemá text.")
+    if any(len(t) > NEJVIC_TEXT_VZPOMINKY or len(a or "") > NEJVIC_KDO or len(b or "") > NEJVIC_KDY for t, a, b in v):
+        chyby.append(f"{kdo}: vzpomínka je moc dlouhá (text {NEJVIC_TEXT_VZPOMINKY}, kdo {NEJVIC_KDO}, kdy {NEJVIC_KDY} znaků).")
+    if len(set(v)) < len(v):
+        chyby.append(f"{kdo}: stejná vzpomínka je tu dvakrát.")
+    return chyby
+
+
+DRUHY_VAZEB = ("rodic", "partner", "sourozenec")
+
+
+def chyby_vazeb(vsechny):
+    """Vazby příbuzných (SIDE, vazby): známý druh a osoba, která ve výzkumu je. Zbytek hlídá appka při nahrání."""
+    chyby = []
+    for oid, o in vsechny.items():
+        for druh, kdo in o.get("vazby") or []:
+            if druh not in DRUHY_VAZEB:
+                chyby.append(f"{o['jmeno']} (SIDE): vazba „{druh}“ neexistuje, má být rodic, partner nebo sourozenec.")
+            elif kdo not in vsechny:
+                chyby.append(f"{o['jmeno']} (SIDE): vazba {druh} vede na osobu „{kdo}“, která ve výzkumu není.")
+            elif kdo == oid:
+                chyby.append(f"{o['jmeno']} (SIDE): vazba {druh} vede na sebe.")
+    return chyby
 
 
 def odkazy(o, doklady_predka):
@@ -464,10 +511,51 @@ def over_kresbu(nazev, kresby):
     return None
 
 
+def fotka(f):
+    """Jedna fotka osoby (fotky v data/osoby.py nebo v rodokmen.json) -> (cesta, popisek, rok). Stačí i jen cesta."""
+    f = f if isinstance(f, dict) else {"soubor": f}
+    cisty = lambda h: " ".join(str(h or "").split()) or None
+    return str(f.get("soubor") or f.get("obrazek") or "").strip(), cisty(f.get("popis")), cisty(f.get("rok"))
+
+
+def fotky_osob(lide, zaklad, obsazena=None, z_commitu=None):
+    """Fotky osob {id: (jméno, [fotky])} -> ({id: [(jméno v balíku, popisek, rok)]}, soubory {jméno: cesta}, chyby).
+    Cesty jsou relativně ke složce zaklad, první fotka je portrét. Co neprošlo, v balíku nebude."""
+    vysledek, soubory, chyby = {}, {}, []
+    for oid, (jmeno, fotky) in lide.items():
+        kdo, hotove = f"fotky osoby {jmeno} ({oid})", []
+        if len(fotky) > NEJVIC_FOTEK:
+            chyby.append(f"{kdo}: je jich {len(fotky)}, appka jich vezme nejvýš {NEJVIC_FOTEK}.")
+        for cesta, popisek, rok in map(fotka, fotky):
+            if hodnota_obrazku(cesta)[0] != "soubor":
+                chyby.append(f"{kdo}: „{cesta}“ není cesta k obrázku (fotky/babicka.jpg).")
+                continue
+            if len(popisek or "") > NEJVIC_POPISEK or len(rok or "") > NEJVIC_ROK:
+                chyby.append(f"{kdo}: {cesta} má moc dlouhý popisek (nejvýš {NEJVIC_POPISEK} znaků) nebo rok (nejvýš {NEJVIC_ROK}).")
+            hodnoty, s, ch, _, _ = obrazky_zajimavosti([(kdo, cesta)], zaklad, obsazena={**(obsazena or {}), **soubory},
+                                                       overit_kresby=False, popis=lambda n: n, z_commitu=z_commitu)
+            chyby += ch
+            if not hodnoty[0]:
+                continue
+            if any(hodnoty[0] == h[0] for h in hotove):
+                chyby.append(f"{kdo}: {cesta} je tam dvakrát.")
+                continue
+            soubory.update(s)
+            hotove.append((hodnoty[0], popisek, rok))
+        if hotove:
+            vysledek[oid] = hotove
+    return vysledek, soubory, chyby
+
+
+def lide_s_fotkami(stav):
+    return {i: (o["jmeno"], o["fotky"]) for i, o in osoby({"P": None, "SIDE": None, **stav}).items() if o.get("fotky")}
+
+
 def odkazovane_soubory(stav):
-    """Vlastní obrázky zajímavostí a příběhu rodu zadané cestou ve složce výzkumu (ne absolutní, ne mimo složku)."""
+    """Fotky osob a vlastní obrázky zajímavostí a příběhu rodu zadané cestou ve složce výzkumu (ne absolutní, ne mimo složku)."""
     p = pribeh(stav.get("pribeh"))
-    hodnoty = [z[3] for z in zajimavosti(stav.get("zajimavosti"))] + [h for _, h in (p["obrazky"] if p else [])]
+    hodnoty = [z[3] for z in zajimavosti(stav.get("zajimavosti"))] + [h for _, h in (p["obrazky"] if p else [])] \
+        + [fotka(f)[0] for _, fotky in lide_s_fotkami(stav).values() for f in fotky]
     cesty = {os.path.normpath(h).replace("\\", "/") for druh, h in map(hodnota_obrazku, hodnoty)
              if druh == "soubor" and not os.path.isabs(h)}
     return sorted(c for c in cesty if not c.startswith("../"))
@@ -509,7 +597,9 @@ def obrazky_z_commitu(projekt, commit, stav, cil):
 
 def zmenilo_se(projekt, od, do):
     """Liší se mezi dvěma commity něco, co se nahrává (data, výřezy, vlastní obrázky)? None = nejde zjistit."""
-    stav = {j[:-3]: soubor_v_commitu(projekt, do, j) or "" for j in ("zajimavosti.md", "pribeh.md")}
+    stav = {}
+    for j in ("osoby.py", "zajimavosti.md", "pribeh.md"):
+        stav |= rozeber(j, soubor_v_commitu(projekt, do, j), do)
     rozdil = git(projekt, "diff", "--name-only", od, do, "--", *[f"data/{s}" for s in SOUBORY], "vyrezy/",
                  *odkazovane_soubory(stav))
     return None if rozdil is None else bool(rozdil.split())
@@ -745,9 +835,10 @@ def zapis_xml(rod_id, stav, pridano, zmeneno, aktualizace, cil, projekt, z_commi
     e_osoby = el(koren, "osoby")
     vsechny = osoby(stav)
     poradi = sorted(vsechny, key=lambda i: (0, vsechny[i]["kekule"]) if "kekule" in vsechny[i] else (1, i))
+    e_osoba = {}
     for oid in poradi:
         o = vsechny[oid]
-        e = el(e_osoby, "osoba", id=oid, kekule=o.get("kekule"), vztah=o.get("vztah"), stav=o["stav"],
+        e = e_osoba[oid] = el(e_osoby, "osoba", id=oid, kekule=o.get("kekule"), vztah=o.get("vztah"), stav=o["stav"],
                pohlavi=o["pohlavi"], pridano=pridano.get(("o", oid)), zmeneno=zmeneno.get(("o", oid)))
         el(e, "jmeno", o["jmeno"])
         el(e, "roky", o["roky"] or None)
@@ -756,7 +847,11 @@ def zapis_xml(rod_id, stav, pridano, zmeneno, aktualizace, cil, projekt, z_commi
         # Známí sourozenci jen jako text „Jméno (roky)“: v appce řádek „sourozenci“ v detailu, ne osoby.
         for s in o.get("sourozenci") or []:
             el(e, "sourozenec", s)
+        for druh, kdo in o.get("vazby") or []:
+            el(e, "vazba", druh=druh, osoba=kdo)
         el(e, "poznamka", o["poznamka"] or None)
+        for text, kdo, kdy in map(vzpominka, o.get("vzpominky") or []):
+            el(e, "vzpominka", text, kdo=kdo, kdy=kdy)
         for r in odkazy(o, doklady_osoby):
             el(e, "zapis", ref=r)
 
@@ -837,6 +932,14 @@ def zapis_xml(rod_id, stav, pridano, zmeneno, aktualizace, cil, projekt, z_commi
         for jmeno, cesta in soubory.items():
             obrazky.setdefault(jmeno, cesta)
 
+    # Fotky osob: první je portrét. Soubor jde do obrazky/ balíku stejně jako vlastní obrázky zajímavostí.
+    fotky, soubory, _ = fotky_osob(lide_s_fotkami(stav), projekt, obrazky, z_commitu)
+    for oid, jeji in fotky.items():
+        for jmeno, popisek, rok in jeji:
+            el(e_osoba[oid], "fotka", popisek, obrazek=jmeno, rok=rok)
+    for jmeno, cesta in soubory.items():
+        obrazky.setdefault(jmeno, cesta)
+
     e_mista = el(koren, "mista")
     for nazev, m in sorted((stav["mista"] or {}).items()):
         if "lat" in m and "lon" in m:
@@ -860,7 +963,7 @@ def zapis_xml(rod_id, stav, pridano, zmeneno, aktualizace, cil, projekt, z_commi
 
 
 def zkopiruj_obrazky(projekt, obrazky, cil):
-    """obrazky = {jméno v balíku: soubor na disku} (výřezy z vyrezy/, vlastní obrázky zajímavostí a příběhu rodu)."""
+    """obrazky = {jméno v balíku: soubor na disku} (výřezy z vyrezy/, fotky osob, vlastní obrázky zajímavostí a příběhu rodu)."""
     slozka = os.path.join(cil, "obrazky")
     os.makedirs(slozka, exist_ok=True)
     nove = 0
@@ -934,15 +1037,18 @@ def vypis_interni_poznamky(nalezy):
 def zkontroluj(stav, projekt, url, vyrezy, z_commitu=None):
     """Příběh rodu a obrázky zajímavostí a příběhu před nahráním. vyrezy = obrázky zápisů v balíku {jméno: cesta}.
     Vrací (chyby, upozornění, řádky přehledu). S chybou se nenahrává (rozbitý odkaz do appky nepatří)."""
-    chyby, upo, prehled = [], [], []
+    chyby, upo, prehled = chyby_vazeb(osoby(stav)) if stav.get("SIDE") else [], [], []
+    for oid, o in osoby({"P": None, "SIDE": None, **stav}).items():
+        chyby += chyby_vzpominek(f"{o['jmeno']} ({oid})", o.get("vzpominky") or [])
     seznam = zajimavosti(stav.get("zajimavosti"))
     _, soubory, ch, up, n = obrazky_zajimavosti([(z[0], z[3]) for z in seznam], projekt, url, [projekt], obsazena=vyrezy,
                                                  z_commitu=z_commitu)
     chyby += ch
     upo += up
     p = pribeh(stav.get("pribeh"))
+    soubory_pribehu = {}
     if p:
-        _, _, ch_p, up_p, n_p = obrazky_pribehu(p, projekt, url, [projekt], obsazena={**vyrezy, **soubory},
+        _, soubory_pribehu, ch_p, up_p, n_p = obrazky_pribehu(p, projekt, url, [projekt], obsazena={**vyrezy, **soubory},
                                                 z_commitu=z_commitu)
         chyby += ch_p
         upo += [u for u in up_p if u not in upo]
@@ -955,6 +1061,11 @@ def zkontroluj(stav, projekt, url, vyrezy, z_commitu=None):
             upo.append("data/pribeh.md nemá v hlavičce název (řádek „title: ...“ mezi ---), appka ukáže příběh bez nadpisu.")
     else:
         prehled.append("příběh rodu: ne (data/pribeh.md chybí nebo je prázdný)")
+    if lide := lide_s_fotkami(stav):
+        fotky, _, ch_f = fotky_osob(lide, projekt, {**vyrezy, **soubory, **soubory_pribehu}, z_commitu)
+        chyby += ch_f
+        prehled.append(f"fotky lidí: {sum(map(len, fotky.values()))} u {pocet(len(fotky), 'osoby', 'osob', 'osob')},"
+                       " první u každého je portrét")
     if any(n.values()):
         prehled.append(f"obrázky u zajímavostí: {n['soubor']} vlastních, {n['kresba']} vybraných kreseb, {n['zadny']} bez obrázku,"
                        f" u ostatních ({len(seznam) - sum(n.values()) - len(ch)}) vybere kresbu appka")
@@ -1279,7 +1390,7 @@ def main():
             print(f"  Upozornění: {u}")
         vypis_interni_poznamky(interni_poznamky(stav))
         if chyby:
-            print(f"  CHYBY ({len(chyby)}), kvůli kterým nic nepošlu. Oprav je ve výzkumu (data/zajimavosti.md, data/pribeh.md):")
+            print(f"  CHYBY ({len(chyby)}), kvůli kterým nic nepošlu. Oprav je ve výzkumu (data/osoby.py, data/zajimavosti.md, data/pribeh.md):")
             for c in chyby:
                 print(f"    {c}")
         posledni = aktualizace[-1] if aktualizace else None
@@ -1288,7 +1399,7 @@ def main():
             if git(projekt, "status", "--porcelain", "--", "data/"):
                 print("  POZOR: ve složce data/ jsou změny, které nástroj Rodokmen ještě neuložil (commit)."
                       " Ty se nenahrají. Nejdřív je ulož.")
-        print("  O žijících osobách appka uloží jen jméno, rok narození a povolání.")
+        print("  O žijících osobách appka uloží jen jméno, rok narození, povolání a fotky (ty vidí jen členové rodokmenu).")
 
         smi = True
         if not prekazka:

@@ -155,8 +155,8 @@ a nabídni nahrání. Co uživatel odmítne, zapiš (Krok 5, „Odmítnuté nab�
 Chybějící narození, sňatky, povolání a předky tu nenabízej, to je práce bádání. `familysaga.py chybi` tady
 nepouštěj, potřebuje `rodokmen.json`; obce bez erbu vypíše program po nahrání sám.
 
-**Všechno, co umíš nahrát, jde i ručně v appce.** Správce a přispěvatel v ní tužkou v horní liště zapnou úpravy a doplní
-osoby, zápisy a doklady s obrázky, zajímavosti, příběh rodu, místa, domy, matriční knihy i popisy rodů (u přispěvatele čeká úprava
+**Všechno, co umíš nahrát, jde i ručně v appce.** Správce a přispěvatel v ní tlačítkem Upravit vpravo dole zapnou úpravy a doplní
+osoby, fotky lidí, zápisy a doklady s obrázky, zajímavosti, příběh rodu, místa, domy, matriční knihy i popisy rodů (u přispěvatele čeká úprava
 na schválení). Když je potřeba jedna drobnost (poloha obce, překlep v roce), řekni, že ji uživatel zvládne i sám, a nech ho vybrat.
 Polohu obce v appce vybere ze seznamu nebo kliknutím do mapy (záložka Místa), bez souřadnic. Co tam udělá, převezmeš příště
 příkazem níž.
@@ -176,8 +176,9 @@ které v appce platí; návrhy rodiny, které správce ještě neschválil, v ni
 
 1. Řekni uživateli lidsky, co rodina změnila a kdo („Teta Marie opravila rok narození Josefa na 1887.“).
 2. Zapiš změny do `data/` tam, kam program ukazuje, a **přesně tak, jak je vypsal** (stejný text i pořadí). Nová osoba
-   má hotový záznam i se svým `id`, to nikdy nevynech ani neměň. Přímý předek patří do `P` pod své číslo, ostatní do `SIDE`.
-   Nový zápis nebo doklad vypíše jako hotový řádek i s klíčem `app-...`, ten nech. Obrázky od rodiny program rovnou uloží
+   má hotový záznam i se svým `id`, to nikdy nevynech ani neměň. Přímý předek patří do `P` pod své číslo, ostatní do `SIDE`
+   i s `vazby` (čí je dítě, partner nebo sourozenec).
+   Nový zápis nebo doklad vypíše jako hotový řádek i s klíčem `app-...`, ten nech. Obrázky od rodiny, i fotky lidí, program rovnou uloží
    do `vyrezy/`: patří do výzkumu i do commitu.
    Zajímavost nebo příběh rodu upravené v appce vypíše celé, jak dnes platí: vlož je do `zajimavosti.md` nebo `pribeh.md`
    beze změny místo starého oddílu. Přejmenovanou nahraď, ne přidej, jinak bude v appce dvakrát.
@@ -189,6 +190,7 @@ které v appce platí; návrhy rodiny, které správce ještě neschválil, v ni
 4. Když program píše **POZOR**, stojí nová osoba z appky na místě, kde má výzkum někoho jiného. Nejčastěji je to
    tentýž člověk, kterého rodina doplnila a bádání našlo zároveň: pak dostane záznam ve výzkumu `id` z appky.
    Jestli je to on, potvrdí uživatel.
+   Osoba s id `...-sib-...` je sourozenec, kterého má výzkum jen jménem v `sib`: založ ho v `SIDE` s tím id a s `vazby` a řádek ze `sib` smaž.
 5. Výzkum ulož (commit, když je v gitu), pusť příkaz znovu a zkontroluj, že už nic nechybí. Potom převzetí potvrď
    příkazem s `--prevzato`, který program vypsal, a soubor `data/appka.json` taky ulož.
 
@@ -263,12 +265,13 @@ Požádej uživatele, ať dá všechno, co má, do jedné složky, a tu otevři.
 - tabulky (Excel, CSV), dokumenty (Word, PDF, text), ručně psané poznámky,
 - fotku nebo sken nakresleného stromu,
 - soubor GEDCOM z rodokmenového programu,
-- skeny a fotky dokladů (křestní a oddací listy, parte, stránky z kroniky).
+- skeny a fotky dokladů (křestní a oddací listy, parte, stránky z kroniky),
+- fotky lidí z rodinného alba.
 
 Všechno přečti. Originály nikdy neměň ani nemaž. Co nejde přečíst, řekni a ukaž kde.
 
-**Soukromí:** připomeň, že o žijících příbuzných stačí jméno, rok narození a povolání (víc appka stejně
-neuloží) a že z dokladů se nepřepisují rodná čísla.
+**Soukromí:** připomeň, že o žijících příbuzných stačí jméno, rok narození, povolání a případně fotka (víc appka
+neuloží, fotky vidí jen lidé pozvaní do rodokmenu) a že z dokladů se nepřepisují rodná čísla.
 
 ## Krok 2: řekni, co jsi našel, a zeptej se na nutné
 
@@ -312,7 +315,9 @@ dělá pomocný program.
       "fakta": ["* 12. 3. 1890 Lhota čp. 14", "× 5. 2. 1919 Lhota, Anna Dvořáková", "† 3. 11. 1962 Litomyšl", "kovář ve Lhotě"],
       "sourozenci": ["Josef Novák (1888-1915)"],
       "poznamka": "Z křestního listu (opis 1938) a podle tabulky tety Marie.",
-      "doklady": ["krestni_list_frantisek_novak_1890"]
+      "doklady": ["krestni_list_frantisek_novak_1890"],
+      "fotky": [{"obrazek": "fotky/frantisek.jpg", "popis": "František před kovárnou", "rok": "asi 1925"}],
+      "vzpominky": [{"text": "Každou neděli chodil pěšky na trh.", "kdo": "vnučka Marie", "kdy": "2024"}]
     }
   ],
   "rody": [{"predek": "frantisek-novak-1890", "nazev": "Novákové", "popis": "Kováři ze Lhoty."}],
@@ -345,11 +350,21 @@ Pravidla:
   když `re` (bez něj název) najde v jejích faktech. `druh`: `dum`, `kostel` nebo `jine`. Polohu neodhaduj: čísla
   domů se často měnila, zapiš stavbu, jen když je ověřené, že dnešní dům je ten z dokladu, a do `popis` napiš podle čeho.
 - **`otec` a `matka`** jsou id jiných osob. Z nich program sám spočítá místa ve stromu.
-- **Boční příbuzní:** sourozenec předka stačí zapsat se stejným otcem a matkou. Jiný příbuzný (další manžel,
-  strýc) dostane `"patri_k": "<id předka>"` a poznámku začínající vztahem („Druhá manželka předka ...“).
-  Sourozenec, o kterém je známé jen jméno a roky, patří do `sourozenci` u předka.
+- **Příbuzní mimo přímou linii** (appka je umí ukázat i ve stromu, ve Vrstvách volba Příbuzní):
+  - sourozenec předka, jeho děti a děti výchozí osoby: vyplň `otec` a `matka` jako u předků, u nevlastního jen společného
+    rodiče (a druhého, když je známý);
+  - manžel příbuzného nebo další manžel předka: `"partner": "<id>"` (i seznam), stačí u jednoho z nich;
+  - sourozenec, když rodiče neznáme: `"sourozenec": "<id>"`;
+  - kdo se takhle zapsat nedá (kmotr, „nějaký strýc“): `"patri_k": "<id předka>"` a poznámka, co je zač. Do stromu se nenakreslí.
+  - Vztah nehádej. Sourozence piš jako osoby. Koho necháš v `sourozenci` jen jménem a roky, z toho appka při nahrání
+    udělá osobu sama, ať jde k němu přidat rodina.
 - **`stav`:** převedená data jsou `fam` (údaj od rodiny). `doc` jen když je v podkladech snímek nebo přepis
   matričního zápisu, `mh` když je údaj převzatý z cizího stromu. Nepovyšuj.
+- **`fotky`** jsou fotky člověka, nejvýš 10, `popis` a `rok` nepovinné. První je portrét na kartě ve stromu: dej na ni snímek,
+  kde je sám a z blízka. Kdo na fotce je, řekne uživatel, podle tváře nikdy nehádej. Skupinovou fotku přidej ke každému,
+  koho na ní uživatel pozná. Snímek dokladu nebo náhrobku patří do `doklady`.
+- **`vzpominky`** jsou krátká vyprávění rodiny o člověku: `text`, `kdo` to vypráví a `kdy` (nepovinné). Jen to, co uživatel řekl,
+  jeho slovy. U žijících je appka vynechá.
 - **Fakta, data, povolání, místa, doklady:** přesně podle `appka.md`.
 - **Povolání** je vlastní krátký údaj a začíná povoláním: `švec a kostelník ve Lhotě (sutor, aedituus; 1710)`.
   Appka bere text do „ v “ nebo čárky, nejvýš 40 znaků; latina, roky a doplňky až za místo do závorky. Vztahy
@@ -440,6 +455,15 @@ a co s nimi jde udělat. Nejsou to chyby. Jsou to dobré nápady, které by uži
   Ukáže se na záložce **Rody** u rodu ve stromu rodů, vedle obcí, roků a předků, které appka spočítá sama.
 - **Rodinné doklady.** „Máte doma křestní listy nebo parte? Stačí je vyfotit mobilem, přiložím je k předkům
   i s přepisem.“
+- **Fotky lidí.** „Máte v albu fotku dědečka? Přidám ji a bude na jeho kartě ve stromu.“ Stačí vyfotit mobilem. Při bádání se
+  zapisují do `data/osoby.py` k osobě: `fotky=[{"soubor": "fotky/josef.jpg", "popis": "Na vojně", "rok": "1916"}]`,
+  soubor patří do výzkumu i do commitu.
+- **Vzpomínky.** „Co se u vás o dědečkovi vypráví? Připíšu to k jeho kartě i s tím, kdo to vyprávěl.“ Při bádání do `data/osoby.py`
+  k osobě: `vzpominky=[{"text": "...", "kdo": "teta Jana", "kdy": "2024"}]`.
+- **Příbuzní ve stromu.** Sourozenci předků s rodinami se dají ukázat ve stromu. Při bádání patří do `SIDE` s příbuzenstvím:
+  `vazby=[("rodic", 4), ("rodic", 5)]`, `("partner", "s2-marie")` nebo `("sourozenec", 12)`, druhý údaj je číslo předka nebo id osoby.
+- **Co v rodokmenu být nemá.** Když uživatel nechce, aby po údaji nebo člověku něco zůstalo: smaž ho ve výzkumu nebo tabulce, nahraj
+  a pošli ho do appky, kde ho v Novinkách, v Historii úprav, vymaže navždy (jen správce, vrátit to nejde). Sám to neudělej.
 - **Příběhy.** „Vyprávělo se u vás o někom něco? Sepíšu to jako krátký příběh k jeho kartě a do Kroniky.“ Piš jen to,
   co uživatel řekl, a do podkladů uveď, od koho to je. Jak na to, je v oddílu „Příběhy, zajímavosti a příběh rodu“.
 - **Domy předků.** Když podklady uvádějí číslo popisné („Litomyšl čp. 512“; kontrola je vypíše, nejdřív ty s nejvíc

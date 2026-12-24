@@ -5,7 +5,7 @@ Použití (ze složky výzkumu):
     python -I -X utf8 <skill>/tools/zmeny.py . --rod novakovi
     python -I -X utf8 <skill>/tools/zmeny.py . --rod novakovi --prevzato 2026-12-09T18:17:00+00:00
 
-Obrázky, které rodina k zápisům, dokladům, zajímavostem a příběhu přidala v appce, uloží do vyrezy/ (co tam už je, nepřepíše).
+Obrázky, které rodina k zápisům, dokladům, zajímavostem a příběhu přidala, i fotky lidí přidané v appce, uloží do vyrezy/ (co tam už je, nepřepíše).
 
 Vypíše změny, které správce v appce udělal nebo přijal od minulého převzetí: úpravy a nové osoby z appky, vrácení,
 jiné verze údajů a hodnoty z výzkumu, které správce při střetu nepřijal (appka si nechala svou). U každé změny je,
@@ -42,8 +42,8 @@ PUVOD = {0: "z vyprávění", 1: "z rodinného dokladu", 2: "z matriky"}
 JINA_VERZE = 3
 # Pole appky -> klíč v data/osoby.py (P a SIDE se liší jen u poznámky a vazby).
 POLE_P = {"jmeno": "n", "roky": "y", "stav": "st", "pohlavi": "sex", "fakta": "f", "poznamka": "note",
-          "sourozenci": "sib", "zapisy": "r", "kekule": "číslo v P", "vztah": "k"}
-POLE_SIDE = dict(POLE_P, poznamka="t", kekule="(v P pod tímto číslem)")
+          "sourozenci": "sib", "zapisy": "r", "fotky": "fotky", "vzpominky": "vzpominky", "kekule": "číslo v P", "vztah": "k"}
+POLE_SIDE = dict(POLE_P, vazby="vazby", poznamka="t", kekule="(v P pod tímto číslem)")
 POLE_ZAPISU = {"original": "prepisy.json[klíč].orig", "preklad": "prepisy.json[klíč].cs",
                **{p: f"zaznamy.json, {p}" for p in ("nazev", "popis", "druh", "datum", "shrnuti", "svazek", "snimek", "odkaz")},
                "obrazek": "zaznamy.json, soubor (jméno souboru ve vyrezy/)"}
@@ -59,8 +59,24 @@ class Nejde(Exception):
 
 # ---------- hodnoty appky -> hodnoty výzkumu ----------
 
-def hodnota_pro_vyzkum(pole, json_text):
-    """JSON hodnota z appky -> hodnota, jak se píše ve výzkumu."""
+def fotky_pro_vyzkum(fotky, cesty=None):
+    """Fotky osoby z appky -> pole fotky v data/osoby.py. Přidané v appce jsou ve vyrezy/ (stahni_obrazky)."""
+    ven = []
+    for f in fotky or []:
+        f = {k.lower(): v for k, v in f.items()}
+        s = f["soubor"]
+        cesta = (cesty or {}).get(s) or (f"vyrezy/{s}" if s.startswith("app-") else f"fotky/{s}")
+        ven.append(_bez_prazdnych({"soubor": cesta, "popis": f.get("popis"), "rok": f.get("rok")}))
+    return ven
+
+
+def fotky_v_appce(fotky):
+    """Fotky z výzkumu nebo z fotky_pro_vyzkum() k porovnání: jméno v appce, popisek, rok."""
+    return [(imp.jmeno_v_baliku(s), p, r) for s, p, r in map(imp.fotka, fotky or [])]
+
+
+def hodnota_pro_vyzkum(pole, json_text, cesty=None):
+    """JSON hodnota z appky -> hodnota, jak se píše ve výzkumu. cesty = kde výzkum obrázky má (cesty_obrazku)."""
     if json_text is None:
         return None
     h = json.loads(json_text)
@@ -68,10 +84,26 @@ def hodnota_pro_vyzkum(pole, json_text):
         return STAVY.get(h, h)
     if pole == "pohlavi":
         return POHLAVI.get(h, h)
+    if pole == "fotky":
+        return fotky_pro_vyzkum(h, cesty)
+    if pole == "vazby":
+        return vazby_pro_vyzkum(h)
+    if pole == "vzpominky":
+        return vzpominky_pro_vyzkum(h)
     return h
 
 
-def osoba_pro_vyzkum(cela):
+def vzpominky_pro_vyzkum(vzpominky):
+    """Vzpomínky z appky -> pole vzpominky v data/osoby.py: [{text, kdo, kdy}]."""
+    return [_bez_prazdnych(dict(zip(("text", "kdo", "kdy"), imp.vzpominka({k.lower(): x for k, x in v.items()})))) for v in vzpominky or []]
+
+
+def vazby_pro_vyzkum(vazby):
+    """Příbuzenství z appky -> pole vazby v SIDE: [(druh, id osoby)]."""
+    return [(v["druh"], v["osoba"]) for v in ({k.lower(): x for k, x in v.items()} for v in vazby or [])]
+
+
+def osoba_pro_vyzkum(cela, cesty=None):
     """Celá osoba z appky (JSON všech polí) -> dict pro data/osoby.py."""
     o = json.loads(cela)
     vysledek = {"n": o.get("jmeno")}
@@ -85,6 +117,12 @@ def osoba_pro_vyzkum(cela):
         vysledek["sib"] = o["sourozenci"]
     if o.get("zapisy"):
         vysledek["r"] = o["zapisy"]
+    if o.get("fotky"):
+        vysledek["fotky"] = fotky_pro_vyzkum(o["fotky"], cesty)
+    if o.get("vzpominky"):
+        vysledek["vzpominky"] = vzpominky_pro_vyzkum(o["vzpominky"])
+    if o.get("vazby"):
+        vysledek["vazby"] = vazby_pro_vyzkum(o["vazby"])
     return o, vysledek
 
 
@@ -119,6 +157,11 @@ def kde_ve_vyzkumu(cil, klic, osoby, doklady=(), nazvy=()):
     if cil == "zapis":
         return f"zápis „{klic}“ (data/zaznamy.json, přepis a překlad v prepisy.json)"
     o = osoby.get(klic)
+    if o is None and "-sib-" in klic:
+        # Sourozenec zapsaný ve výzkumu jen textem (sib): appka z něj při nahrání udělala osobu.
+        u = osoby.get(klic.split("-sib-")[0])
+        return (f"osoba {klic} (ve výzkumu jen jménem v sib" + (f" u {u['jmeno']}, P[{u['kekule']}]" if u and u.get("kekule") is not None else "")
+                + f": založit v SIDE s id=\"{klic}\" a vazby, řádek ze sib smazat)")
     if o is None:
         return f"osoba {klic} (ve výzkumu není)"
     if o.get("kekule") is not None:
@@ -239,7 +282,11 @@ def uz_ve_vyzkumu(z, osoby, zapisy, odkazy, svazky):
             return (o is None) == (plati is None)
         if o is None:
             return False
-        if pole not in ("jmeno", "roky", "stav", "pohlavi", "fakta", "sourozenci", "poznamka", "kekule", "vztah", "zapisy"):
+        if pole == "fotky":
+            return fotky_v_appce(o.get("fotky")) == fotky_v_appce(hodnota_pro_vyzkum(pole, plati))
+        if pole == "vzpominky":
+            return vzpominky_pro_vyzkum(o.get("vzpominky")) == hodnota_pro_vyzkum(pole, plati)
+        if pole not in ("jmeno", "roky", "stav", "pohlavi", "fakta", "sourozenci", "poznamka", "kekule", "vztah", "vazby", "zapisy"):
             return None
         ma = odkazy.get(z["klicCile"]) if pole == "zapisy" else o.get(pole)
     elif pole == "*":
@@ -359,6 +406,7 @@ def cesty_obrazku(stav):
     hodnoty = [z[3] for z in imp.zajimavosti(stav.get("zajimavosti"))]
     if p := imp.pribeh(stav.get("pribeh")):
         hodnoty += [h for _, h in p["obrazky"]]
+    hodnoty += [imp.fotka(f)[0] for _, fotky in imp.lide_s_fotkami(stav).values() for f in fotky]
     return {imp.jmeno_v_baliku(h): h for h in hodnoty if imp.hodnota_obrazku(h)[0] == "soubor"}
 
 
@@ -504,7 +552,7 @@ def vypis_text(cil, klic, zmeny, appka, cesty):
     print(oddil_zajimavosti(dnes, cesty))
 
 
-def vypis_zmenu(z, osoby, vyrizeno, doklady=(), knihy=None, predci=()):
+def vypis_zmenu(z, osoby, vyrizeno, doklady=(), knihy=None, predci=(), cesty=None):
     cil, klic_cile, pole = z["cil"], z["klicCile"], z["pole"]
     side = cil == "osoba" and klic_cile in osoby and osoby[klic_cile].get("kekule") is None
     kdo = z.get("rozhodl") or z.get("autor")
@@ -520,7 +568,7 @@ def vypis_zmenu(z, osoby, vyrizeno, doklady=(), knihy=None, predci=()):
     if cil in CELE:
         return
     if pole == "*" and cil == "osoba" and z.get("nova"):
-        o, d = osoba_pro_vyzkum(z["nova"])
+        o, d = osoba_pro_vyzkum(z["nova"], cesty)
         if o.get("kekule") is not None:
             print(f"    do P[{o['kekule']}] (přímý předek):")
             d = {"id": klic_cile, **d}
@@ -550,17 +598,17 @@ def vypis_zmenu(z, osoby, vyrizeno, doklady=(), knihy=None, predci=()):
         kam = (POLE_SIDE if side else POLE_P).get(pole, pole)
     else:
         kam = (POLE_DOKLADU if klic_cile in doklady else POLE_ZAPISU).get(pole, pole)
-    print(f"    {pole} ({kam}) v appce platí: {hodnota_pro_vyzkum(pole, platna(z))!r}")
+    print(f"    {pole} ({kam}) v appce platí: {hodnota_pro_vyzkum(pole, platna(z), cesty)!r}")
     kniha = (knihy or {}).get(hodnota_pro_vyzkum(pole, platna(z))) if pole == "svazek" else None
     if kniha:
         vypis_knihu(kniha)
     if z.get("davkaId"):
-        print(f"    výzkum navrhoval:     {hodnota_pro_vyzkum(pole, z.get('nova'))!r}")
+        print(f"    výzkum navrhoval:     {hodnota_pro_vyzkum(pole, z.get('nova'), cesty)!r}")
     elif z["stav"] == JINA_VERZE:
-        print(f"    jiná verze:           {hodnota_pro_vyzkum(pole, z.get('nova'))!r}")
+        print(f"    jiná verze:           {hodnota_pro_vyzkum(pole, z.get('nova'), cesty)!r}")
         print("    (stačí zmínit v poznámce, údaj se nemění)")
     else:
-        print(f"    předtím:              {hodnota_pro_vyzkum(pole, z.get('puvodni'))!r}")
+        print(f"    předtím:              {hodnota_pro_vyzkum(pole, z.get('puvodni'), cesty)!r}")
 
 
 def main():
@@ -664,7 +712,7 @@ def main():
         print()
         print("== " + kde_ve_vyzkumu(cil, klic_cile, osoby, doklady, nazvy))
         for z in seznam:
-            vypis_zmenu(z, osoby, z["id"] not in chybi, doklady, knihy, sorted(kde_je.get(klic_cile, [])))
+            vypis_zmenu(z, osoby, z["id"] not in chybi, doklady, knihy, sorted(kde_je.get(klic_cile, [])), cesty)
         if cil in TEXTY and any(z["id"] in chybi for z in seznam):
             vypis_text(cil, klic_cile, zmeny, odpoved, cesty)
         if cil in ZAZNAMY and any(z["id"] in chybi for z in seznam):

@@ -4,14 +4,15 @@ Nástroj (skill) pro AI, se kterým dostanete rodokmen z tabulek, dokumentů, ru
 papírového stromu nebo souboru GEDCOM do rodinného archivu [FamilySaga](https://familysaga.eu).
 Funguje v Claude (Claude Code) i v ChatGPT (Codex). Je zdarma, platíte jen svou AI.
 
-Podrobný návod krok za krokem: **[familysaga.eu/mam-rodokmen](https://familysaga.eu/mam-rodokmen)**
+Podrobný návod krok za krokem: **[familysaga.eu/cs/zalozit-rodokmen](https://familysaga.eu/cs/zalozit-rodokmen)**
 
 ## Co umí
 
 - Projde vaše podklady a urovná je do podoby rodokmenu.
 - Zeptá se na nejasnosti a upozorní, kde si údaje odporují.
 - Ukáže, co nahraje, a pošle to do FamilySaga až po vašem souhlasu.
-- Potom nabízí, čím rodokmen vylepšit: povolání předků, místa a erby obcí, rodinné doklady, příběhy.
+- Potom nabízí, čím rodokmen vylepšit: povolání předků, místa a erby obcí, rodinné doklady,
+  fotky lidí, vzpomínky rodiny, příbuzné ve stromu a příběhy.
 
 **Bádali jste s nástrojem Rodokmen?** Nahraje váš výzkum celý: předky, zápisy z matrik s výřezy, přepisy
 a překlady i příběhy. Otevřete v AI složku s výzkumem a napište: `Nahraj můj výzkum z nástroje Rodokmen do FamilySaga.`
@@ -82,7 +83,8 @@ claude plugin update familysaga@familysaga
 ## Soukromí
 
 - Podklady zůstávají ve vašem počítači. Do FamilySaga jde jen to, co AI ukáže a vy potvrdíte.
-- O žijících osobách appka ukládá jen jméno, rok narození a povolání.
+- O žijících osobách appka ukládá jen jméno, rok narození, povolání a případně fotky. Ty vidí jen lidé, které
+  do rodokmenu pozvete.
 - Podklady čte vaše AI (Claude nebo ChatGPT) podle podmínek svého provozovatele.
 
 ## Nástroj je nový

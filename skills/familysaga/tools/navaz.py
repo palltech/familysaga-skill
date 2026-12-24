@@ -75,7 +75,11 @@ def precti(koren):
                        jmeno=text(o, "jmeno") or "?", roky=text(o, "roky"),
                        fakta=[(f.text or "").strip() for f in o.findall("fakt")],
                        sourozenci=[s for s in ((x.text or "").strip() for x in o.findall("sourozenec")) if s],
+                       vazby=[(v.get("druh"), v.get("osoba")) for v in o.findall("vazba")],
                        poznamka=text(o, "poznamka"),
+                       vzpominky=[bez_prazdnych(dict(zip(("text", "kdo", "kdy"), vyzkum.vzpominka({"text": v.text, "kdo": v.get("kdo"), "kdy": v.get("kdy")}))))
+                                  for v in o.findall("vzpominka")],
+                       fotky=[(f.get("obrazek"), (f.text or "").strip() or None, f.get("rok")) for f in o.findall("fotka")],
                        zapisy=[z.get("ref") for z in o.findall("zapis") if z.get("ref") is not None])
                   for o in koren.findall("osoby/osoba")]
     r["svazky"] = [dict(id=s.get("id"), archiv=s.get("archiv"), nazev=s.get("nazev"), popis=s.get("popis"), url=s.get("url"))
@@ -128,6 +132,10 @@ def osoby_py(rod, doklady):
             pary.append(("r", r))
         if dok and not predek:
             pary.append(("dok", dok))
+        if o["fotky"]:
+            pary.append(("fotky", [bez_prazdnych({"soubor": f"fotky/{s}", "popis": p, "rok": rok}) for s, p, rok in o["fotky"]]))
+        if o["vzpominky"]:
+            pary.append(("vzpominky", o["vzpominky"]))
         slozene = list(dict.fromkeys(r + (doklady_predka.get(o["kekule"], []) if predek else dok)))
         if slozene != o["zapisy"]:
             pary.append(("poradi", o["zapisy"]))
@@ -158,6 +166,8 @@ def osoby_py(rod, doklady):
             pary.append(("sib", o["sourozenci"]))
         if o["poznamka"]:
             pary.append(("t", o["poznamka"]))
+        if o["vazby"]:
+            pary.append(("vazby", o["vazby"]))
         pary += odkazy(o, False)
         pary.append(("id", o["id"]))
         radky_side.append(f" {osoba_py(pary)},")
@@ -168,11 +178,14 @@ def osoby_py(rod, doklady):
         "#   n jméno, y roky, st stav doložení (doc matrika, prob pravděpodobné, fam od rodiny, mh cizí strom, unk neznámé),",
         "#   f fakta, sib sourozenci jen textem, note poznámka, r klíče zápisů z data/zaznamy.json.",
         "#   id = stálé id osoby ve FamilySaga. NEMĚNIT A NEMAZAT: podle něj appka pozná, že je to tentýž člověk.",
+        "#   fotky fotky člověka v pořadí, první je portrét: soubor ve složce výzkumu, popis, rok.",
+        "#   vzpominky co se o člověku vypráví: text, kdo to vypráví, kdy.",
         "#   Nově dohledaný předek id nemá (dostane ho sám podle čísla). poradi a dok u osoby nech být.",
         "", "P = {", *radky_p, "}", "",
         "# Rody = větve podle pradědečků a prababiček (čísla 8-15): (název, popis).",
         "LINES = {", *rody, "}", "",
-        "# Příbuzní mimo přímou linii: k = číslo předka, ke kterému patří, t = poznámka.",
+        "# Příbuzní mimo přímou linii: k = číslo předka, ke kterému patří, t = poznámka,",
+        "#   vazby = čí je to dítě (rodic), partner nebo sourozenec: (druh, číslo předka nebo id osoby).",
         "SIDE = [", *radky_side, "]", "",
         "ISSUES = [", "]", "", "HYPOTEZY = [", "]", "", "SAME = {}", ""])
 
@@ -189,18 +202,20 @@ def zaloz(rod, rod_id, url, zip_soubor, cil):
     predci = {o["id"]: o["kekule"] for o in rod["osoby"] if o["kekule"] is not None}
 
     # Obrázky pod jménem z appky; výřez zápisu se jmenuje <klíč>.jpg, jiné jméno si zápis pamatuje (soubor).
-    # Vlastní obrázky zajímavostí a příběhu rodu jdou do obrazky/ složky výzkumu (řádek *Obrázek:* na ně ukazuje).
+    # Vlastní obrázky zajímavostí a příběhu rodu jdou do obrazky/ složky výzkumu (řádek *Obrázek:* na ně ukazuje),
+    # fotky lidí do fotky/ (pole fotky u osoby).
     pribeh = vyzkum.rozloz_pribeh(rod["pribeh"]["text"]) if rod["pribeh"] else None
     k_zajimavostem = {z["obrazek"] for z in rod["zajimavosti"] if z["obrazek"] and "." in z["obrazek"]} \
         | {h for _, h in (pribeh["obrazky"] if pribeh else []) if "." in h}
+    k_fotkam = {f[0] for o in rod["osoby"] for f in o["fotky"]}
     k_zapisum = {z["obrazek"] for z in rod["zapisy"] if z["obrazek"]}
     obrazky = set()
     with zipfile.ZipFile(zip_soubor) as z:
         for jmeno in z.namelist():
             zaklad = os.path.basename(jmeno)
             if jmeno == f"obrazky/{zaklad}" and zaklad and not zaklad.startswith("."):
-                slozky = (["vyrezy"] if zaklad in k_zapisum or zaklad not in k_zajimavostem else []) \
-                    + (["obrazky"] if zaklad in k_zajimavostem else [])
+                slozky = (["vyrezy"] if zaklad in k_zapisum or zaklad not in k_zajimavostem | k_fotkam else []) \
+                    + (["obrazky"] if zaklad in k_zajimavostem else []) + (["fotky"] if zaklad in k_fotkam else [])
                 for slozka in slozky:
                     os.makedirs(os.path.join(cil, slozka), exist_ok=True)
                     with z.open(jmeno) as zdroj, open(os.path.join(cil, slozka, zaklad), "wb") as f:
