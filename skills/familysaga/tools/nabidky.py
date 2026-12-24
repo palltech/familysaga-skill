@@ -30,11 +30,11 @@ def klic(*casti):
     return re.sub(r"[^a-z0-9]+", "-", t.lower()).strip("-")[:80]
 
 
-def odmitnute(slozka):
-    """Odmítnuté nabídky složky: klíč -> datum. Chybějící soubor = nic. Poškozený soubor je chyba, ne „nic“."""
+def nacti(slozka):
+    """Celý obsah souboru: odmítnuté nabídky a nástroj na obrázky (obrazky.py). Chybějící soubor = nic, poškozený je chyba."""
     cesta = os.path.join(slozka, SOUBOR)
     if not os.path.isfile(cesta):
-        return {}
+        return {"odmitnute": {}}
     try:
         with open(cesta, encoding="utf-8-sig") as f:
             data = json.load(f)
@@ -43,18 +43,28 @@ def odmitnute(slozka):
     seznam = data.get("odmitnute") if isinstance(data, dict) else None
     if not isinstance(seznam, dict):
         raise PoskozenySoubor(f"soubor {cesta} nemá očekávaný tvar")
-    return seznam
+    return data
+
+
+def uloz(slozka, data):
+    with open(os.path.join(slozka, SOUBOR), "w", encoding="utf-8", newline="\n") as f:
+        json.dump(data, f, ensure_ascii=False, indent=1)
+        f.write("\n")
+
+
+def odmitnute(slozka):
+    """Odmítnuté nabídky složky: klíč -> datum."""
+    return nacti(slozka)["odmitnute"]
 
 
 def zapis_odmitnuti(slozka, k, zpet=False):
-    seznam = dict(odmitnute(slozka))
+    data = nacti(slozka)
+    seznam = dict(data["odmitnute"])
     if zpet:
         seznam.pop(k, None)
     else:
         seznam.setdefault(k, date.today().isoformat())
-    with open(os.path.join(slozka, SOUBOR), "w", encoding="utf-8", newline="\n") as f:
-        json.dump({"odmitnute": dict(sorted(seznam.items()))}, f, ensure_ascii=False, indent=1)
-        f.write("\n")
+    uloz(slozka, {**data, "odmitnute": dict(sorted(seznam.items()))})
     return seznam
 
 

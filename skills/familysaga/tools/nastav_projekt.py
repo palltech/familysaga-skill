@@ -61,7 +61,8 @@ Dělej to samo, bez ptaní. Appka vybírá ikonu podle slova v povolání a kres
 - U každého předka, u kterého zápis uvádí povolání nebo službu, ho zapiš do faktů: povolání na začátek a obvyklým slovem,
   potom místo a rok („textilní dělnice ve Lhotě (1950)“). Co přesně dělal, patří za to. Obor nevynechávej: „dělník“ je málo.
 - Co appce chybí (ikona povolání, kresba k zajímavosti), pozná při nahrání sama a pošle to bez jmen autorům appky, ti to
-  dokreslí. Obrázek sám nevyráběj a povolání ani nadpis kvůli němu neměň. Po nahrání jednou větou řekni, co je nahlášené.
+  dokreslí. Povolání ani nadpis kvůli obrázku neměň. Po nahrání načti skill `familysaga`: co z toho uživateli nabídnout
+  (kresba na míru, návrhy pro autory appky), říká jeho oddíl „Obrázek k příběhu“ a výpis nahrání. Sám od sebe obrázek nevyráběj.
 - Když appka vypíše povolání, které nepřečetla, oprav jeho tvar ve výzkumu a řekni to.""",
 """### Doporučení z praxe
 

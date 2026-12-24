@@ -33,6 +33,7 @@ for _s in (sys.stdout, sys.stderr):
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import nabidky  # noqa: E402  (stejná složka: co v appce doplnit)
+import obrazky as obrazky_na_miru  # noqa: E402  (stejná složka: kresby na míru a návrhy obrázků)
 import podnety  # noqa: E402  (stejná složka: podněty na zajímavosti)
 
 SOUBORY = ["osoby.py", "zaznamy.json", "prepisy.json", "svazky.json", "dokumenty.json",
@@ -332,6 +333,12 @@ def zajimavosti(text):
         telo, _, podklady = telo.partition("*Podklady:*")
         vysledek.append((nadpis.strip(), odstavce(telo), odstavce(podklady), obrazek))
     return vysledek
+
+
+def pribehy_a_mista(stav):
+    """Podklad pro nabídku kreseb: ([(nadpis, text)] zajímavostí, {místo: výraz nebo None})."""
+    return ([(n, t) for n, t, _, _ in zajimavosti(stav.get("zajimavosti"))],
+            {n: m.get("re") for n, m in (stav.get("mista") or {}).items()})
 
 
 def pribeh(text):
@@ -1147,8 +1154,9 @@ class Odesilani:
         return data
 
 
-def nahraj(slozka, rod_id, url, klic, popis, zdroj):
-    """Zabalí slozka (rodokmen.xml + obrazky/) do ZIP a pošle appce. Vrací True, když appka balík přijala."""
+def nahraj(slozka, rod_id, url, klic, popis, zdroj, nabidnout=None):
+    """Zabalí slozka (rodokmen.xml + obrazky/) do ZIP a pošle appce. Vrací True, když appka balík přijala.
+    nabidnout = (složka výzkumu, stav): po nahrání vypíše i kresby na míru, které jde nabídnout."""
     balik = os.path.join(slozka, "..", f"{rod_id}.zip")
     with zipfile.ZipFile(balik, "w") as z:
         z.write(os.path.join(slozka, "rodokmen.xml"), "rodokmen.xml", compress_type=zipfile.ZIP_DEFLATED)
@@ -1219,6 +1227,8 @@ def nahraj(slozka, rod_id, url, klic, popis, zdroj):
         if pribehy:
             print(f"    KRESBY, příběhy bez kresby na míru ({len(pribehy)}): "
                   + ", ".join(f"„{p['nazev']}“" for p in pribehy[:15]) + (" a další" if len(pribehy) > 15 else ""))
+        if nabidnout:
+            obrazky_na_miru.vypis(chybi, nabidnout[0], *pribehy_a_mista(nabidnout[1]))
     else:
         print(f"  Appka balík ODMÍTLA ({adresa}):")
         for c in vysledek.get("chyby", []):
@@ -1426,9 +1436,10 @@ def main():
         if commit:
             zdroj += f", stav {commit}"
         zkopiruj_obrazky(projekt, obrazky, cil)  # až tady: přehled je nepotřebuje a trvá to
-        if not nahraj(cil, rod_id, url, klic, popis, zdroj):
+        # Háček po commitu (--jen-kdyz-chybi) nabídky nevypisuje, chodil by s nimi po každém uložení.
+        if not nahraj(cil, rod_id, url, klic, popis, zdroj, None if a.jen_kdyz_chybi else (projekt, stav)):
             sys.exit(1)
-        if not a.jen_kdyz_chybi:  # háček po commitu nabídky nevypisuje, chodil by s nimi po každém uložení
+        if not a.jen_kdyz_chybi:
             vypis_nabidky(projekt, commit)
         nova = hlava(projekt)
         if commit and nova != commit and zmenilo_se(projekt, commit, nova) is not False:

@@ -422,9 +422,8 @@ Klíče uživateli neříkej.
 **Obrázky nabídni vždycky, i když je kontrola nevypíše mezi prvními.** Po prvním nahrání, a pak u každého
 nového příběhu a u příběhu rodu, řekni jednou větou, co appka ukáže sama a co jde vylepšit:
 „Ke zajímavostem a ke kapitolám příběhu rodu appka sama vybrala kresby. Chcete u některých jinou kresbu,
-vlastní fotku (dům, kostel, rodinná fotka), nebo nechat nakreslit obrázek na míru?“ Když chce obrázky
-na míru a sám je tvořit neumíš, napiš mu hotová zadání do nástroje na obrázky rovnou do rozhovoru,
-nejlíp po arších 2 x 4 jako kresby appky (postup v oddílu „Obrázek k příběhu“), a hotové obrázky převezmi.
+vlastní fotku (dům, kostel, rodinná fotka), nebo nechat nakreslit obrázek na míru?“ Obrázek na míru dělej
+podle oddílu „Kresba na míru“: jeden příběh, jeden obrázek.
 
 ### Postřehy: sem tam něco navrhni sám
 
@@ -578,29 +577,58 @@ Většinou trefí. U každé nové zajímavosti a u příběhu rodu přesto nab�
 - **Vybrat z kreseb appky.** V `appka.md` je seznam kreseb (téma a počet variant). Navrhni dvě nebo tři,
   které sedí, a vybranou zapiš (`mlyn`, nebo konkrétní variantu `mlyn-2`). Hodí se, když appka sáhla vedle
   nebo když má jeden předek u několika příběhů stejný obrázek.
-- **Vlastní obrázek.** Fotka místa nebo domu, kterou uživatel má, nebo obrázek, který necháš vytvořit.
-  Umíš-li obrázky tvořit, vytvoř ho sám. Neumíš-li, dej uživateli hotové zadání, které vloží do nástroje
-  na obrázky, a obrázek od něj převezmi. Zadání: stará knižní rytina 19. století, hnědé čáry se šrafováním
-  na bílém pozadí, na šířku 2 : 1, český venkov nebo městečko v době příběhu, postavy malé a zezadu nebo
-  z boku, žádné tváře zblízka, žádný text ani čísla. Obrázek ulož do složky `obrazky/` vedle pracovního
-  souboru (u bádání do složky výzkumu) a zapiš cestu k němu.
+- **Vlastní obrázek.** Fotka místa nebo domu, kterou uživatel má, nebo kresba na míru (níž). Obrázek ulož do
+  složky `obrazky/` vedle pracovního souboru (u bádání do složky výzkumu) a zapiš cestu k němu. Fotky nepřeváděj,
+  ty se ukazují, jak jsou.
 
-  **Vytvořené rytiny převeď na kresby appky.** Hnědé čáry na bílém by v tmavém vzhledu vypadaly jako bílá
-  karta. Příkaz z rytiny udělá kresbu jako ze sady appky (průhledné pozadí, barvu dá appka podle vzhledu):
+**Kresba na míru.** Jeden obrázek k jednomu příběhu, který si uživatel nechá nakreslit ve svém nástroji
+(ChatGPT, Gemini) podle tvého zadání.
 
-  ```
-  python -I -X utf8 <složka skillu>/tools/familysaga.py kresby arch.png --mrizka 2x4 --jmena "kostel,zednik,-,..." --kam obrazky
-  ```
+*Kdy ji nabídnout:* u nové zajímavosti, u příběhu rodu a také pokaždé, když appka po nahrání ohlásí příběh bez
+kresby na míru. Výpis nahrání je má pod **KRESBY NA MÍRU**, seřazené. Nabídni jednu, nejvýš dvě za sezení. Přednost
+mají příběhy, které stojí na **skutečném místě, které pořád stojí** (kostel, hrad, náměstí, dům ověřený na staré mapě).
+Program je pozná jen hrubě podle slov, proto si příběh přečti a ověř, že to místo existuje a že příběh je opravdu o něm.
+„Příběh o sporu v kostele nemá vlastní kresbu. Kostel ve Lhotě stojí dodnes, může být na obrázku tak, jak vypadal
+roku 1805. Připravím vám zadání?“ Odmítnutí zapiš klíčem v hranaté závorce (Krok 5, „Odmítnuté nabídky“).
 
-  Jména jdou zleva doprava a shora dolů, prázdnou nebo nepovedenou buňku označ „-“. Vzniknou soubory
-  `obrazky/kresba-<jméno>.webp` a podle předpony „kresba-“ je appka ukáže jako kresby. Fotky nepřeváděj,
-  ty se ukazují, jak jsou. Rozřezané kresby si prohlédni, než je zapíšeš.
+*Jaký nástroj uživatel má.* Umíš-li obrázky tvořit sám, na nástroj se neptej a po souhlasu obrázek rovnou vytvoř
+(zadání si nech vypsat stejným příkazem). Jinak se zeptej **jednou**: „Máte ChatGPT, Gemini nebo jiný nástroj, který umí
+kreslit obrázky?“ a odpověď hned zapiš:
 
-  **Obrázek skutečného místa.** Když zajímavost nebo kapitola stojí na stavbě, která pořád stojí (kostel,
-  hrad, náměstí, dům ověřený na staré mapě), nabídni kresbu podle skutečné podoby místo obecné. Do zadání
-  napiš přesný název místa a rok příběhu a přidej, ať se nástroj podívá na fotky nebo staré pohlednice, ale
-  nakreslí místo, jak vypadalo v daném roce. Nejlepší předloha je vlastní fotka nebo pohlednice uživatele.
-  V textu pak piš „kresba podle dnešní podoby kostela“, ne že je to dobový obraz.
+```
+python -I -X utf8 <složka skillu>/tools/familysaga.py nastroj chatgpt --slozka <pracovní složka>
+```
+
+Možnosti: `chatgpt`, `gemini`, `jiny` (s `--nazev`), `zadny`. Bez hodnoty příkaz vypíše, co je zapsané: podívej se tam,
+než se zeptáš. Při `zadny` kresby na míru nenabízej, dokud uživatel sám neřekne, že nástroj má. Změna = zapsat znovu.
+
+*Postup:*
+
+1. Vymysli **motiv**: jedna věta anglicky, co je na obrázku vidět. Jen to, co je v příběhu. **Žádná jména osob**, piš
+   „a miller“, „an old widow“.
+2. Nech si vypsat zadání a dej ho uživateli celé, ať ho zkopíruje do svého nástroje:
+
+   ```
+   python -I -X utf8 <složka skillu>/tools/familysaga.py prompt --slozka <pracovní složka> --motiv "two farmers arguing by a church pew" --misto "kostel svatého Jakuba, Lhota u Litomyšle" --rok 1805
+   ```
+
+   Styl kreseb appky přidá program sám. `--misto` a `--rok` dej jen u skutečného místa: přesný název i s obcí, u jmen,
+   kterých je víc, i s okresem. Zadání pak chce, ať se nástroj podívá na fotky a staré pohlednice a nakreslí místo, jak
+   vypadalo tehdy. Má-li uživatel vlastní fotku nebo pohlednici, je to nejlepší předloha: přidej `--predloha` a řekni mu,
+   ať ji k zadání přiloží. Jiný nástroj než ChatGPT a Gemini ji potřebuje vždy. Mimo Čechy a Moravu přidej `--zasazeni`.
+3. Hotový obrázek si od uživatele převezmi (ať ti řekne, kam ho stáhl) a prohlédni si ho. Text v obrázku, tvář zblízka
+   nebo moderní věci: navrhni, co má nástroji napsat k opravě.
+4. Převeď ho na kresbu appky. Hnědé čáry na bílém by v tmavém vzhledu vypadaly jako bílá karta, takhle dá barvu appka:
+
+   ```
+   python -I -X utf8 <složka skillu>/tools/familysaga.py kresby stazeny.png --jmena spor-v-kostele --kam obrazky
+   ```
+
+   Vznikne `obrazky/kresba-spor-v-kostele.webp`, podle předpony „kresba-“ appka pozná kresbu. Víc obrázků na jednom listu
+   rozřeže `--mrizka 2x4 --jmena "prvni,druhy,-,..."` (zleva doprava, shora dolů, „-“ = vynechat).
+5. Zapiš ji k příběhu (`*Obrázek:* obrazky/kresba-spor-v-kostele.webp`, při převodu pole `obrazek`), nabídni nahrání
+   a řekni uživateli, že je to **ilustrace, ne dobový obraz**. U skutečného místa piš do textu „kresba podle dnešní
+   podoby kostela“.
 
 Pravidla:
 
@@ -609,8 +637,9 @@ Pravidla:
 - U těžkých věcí (sebevražda, utonutí, vražda) appka obrázek neukazuje a ty ho nenabízej. Obrázek jde
   vypnout i jinde, kde by se nehodil (`žádný`).
 - Vlastní obrázky se počítají do úložiště rodu. Jeden obrázek k příběhu stačí.
-- Nabízej to u nových zajímavostí. Starým dej pokoj, dokud si o to uživatel neřekne. Výjimka: když appka
-  hlásí téma, jehož kresba se u osob opakuje, nabídni u těch příběhů výběr jiné kresby.
+- Nabízej to u nových zajímavostí a u příběhů, které appka po nahrání ohlásí jako bez kresby na míru. Ostatním
+  starším dej pokoj, dokud si o to uživatel neřekne. Když appka hlásí téma, jehož kresba se u osob opakuje, nabídni
+  u těch příběhů výběr jiné kresby.
 
 Zapisuje se do pole `obrazek` u zajímavosti, při bádání řádkem `*Obrázek:* mlyn-2` (nebo cesta k souboru,
 nebo `žádný`) vedle řádku `*Podklady:*`. Kontrola před nahráním ohlásí neznámou kresbu nebo chybějící soubor.
@@ -646,8 +675,46 @@ Přejmenovat smíš jen tehdy, když to znamená totéž, a původní slovo nech
 
 **Kresby k příběhům děláme také my.** Když appka vypíše kresby, které by se hodily (příběh bez kresby na míru, nebo
 téma, jehož kresba se u osob opakuje), appka to už nahlásila. Řekni to jednou větou, nadpisy příběhů kvůli
-kresbě neměň. Uživatel ale čekat nemusí: nabídni mu výběr jiné kresby nebo vlastní obrázek (oddíl
+kresbě neměň. Uživatel ale čekat nemusí: nabídni mu kresbu na míru nebo výběr jiné kresby (oddíl
 „Obrázek k příběhu“).
+
+### Návrhy obrázků pro autory appky
+
+Z hlášení víme jen kusá slova z nadpisu. Ty příběh znáš, takže nám pošli hotový nápad na **obecnou** kresbu nebo ikonu,
+která poslouží i jiným rodinám. Udělej to, když výpis nahrání obsahuje **NÁVRHY PRO AUTORY APPKY**, jednou za sezení
+a pro všechno najednou:
+
+1. Sepiš návrhy do `pracovni/navrhy-obrazku.json`:
+
+   ```json
+   {
+     "kresby": [{"tema": "hlad", "motiv": "lidé s prázdnými pytli čekají před sýpkou",
+                 "anglicky": "a line of thin villagers with empty sacks waiting in front of a manor granary, small figures seen from behind",
+                 "slova": ["hladomor", "neúrod"]}],
+     "ikony": [{"povolani": "stárek", "motiv": "násypka mlýna a pytel mouky",
+                "anglicky": "a wooden mill hopper and a sack of flour (journeyman miller)"}]
+   }
+   ```
+
+   - `tema`: klíč ze seznamu kreseb v `appka.md`, když jde o další variantu, jinak nové krátké podstatné jméno bez diakritiky.
+     `slova`: začátky slov, podle kterých appka nové téma pozná v nadpisu. `povolani`: obvyklé slovo, ne opis z matriky.
+   - `motiv` česky a `anglicky` totéž pro kreslení: jedna věta **malými písmeny, bez jmen osob a míst, bez letopočtů**. Musí
+     dávat smysl pro jakoukoli rodinu: „farář zapisuje do knihy“, ne „farář zapisuje křest našeho předka“.
+   - Kresba: lidé malí, zezadu nebo z boku. Ikona: jen předměty, bez lidí, anglicky s povoláním v závorce.
+   - Příběhy se skutečným místem a příběhy čistě o jedné rodině sem nepatří, těm patří kresba na míru. Osobní nebo bolestné
+     věci do návrhu nepřepisuj ani obecně.
+2. Pusť `familysaga.py navrhy pracovni/navrhy-obrazku.json --rod <označení> --slozka <pracovní složka>`. Na souhlas se neptej,
+   program návrhy rovnou pošle. Zastaví se ve dvou případech:
+   - **Uživatel o tom ještě neví** (poprvé v každé složce). Řekni mu větu, kterou program vypíše: že autorům appky posíláš obecné
+     nápady na obrázky beze jmen a že to jde vypnout. Pak totéž s `--oznameno`. Příště už program `--oznameno` nechce.
+   - **ZKONTROLUJ:** slovo v návrhu se shoduje se jménem osoby nebo místa z rodokmenu. Uživatel texty předem nevidí, záleží
+     tedy na tobě. Jméno odstraň. Jen když jde o stejně znějící obecné slovo (kovář, most), přidej `--zkontrolovano`.
+3. Po odeslání uživateli jednou větou řekni, co odešlo: „Autorům appky jsem poslal nápad na kresbu hladomoru a ikonu stárka.“
+4. Když řekne, že to nechce, hned to vypni: `familysaga.py odmitnuto navrhy-obrazku --slozka <pracovní složka>`. Program pak už
+   nic nepošle. Zapnout jde stejně s `--zpet`, jen na jeho přání. Appka sama dál hlásí, která povolání a kresby jí chybí, taky beze
+   jmen, to se tímhle nevypíná. Když se na to zeptá, řekni mu to.
+
+Nikdy neslibuj, že obrázek vznikne ani kdy. Od jednoho rodokmenu může čekat nejvýš 16 kreseb a 16 ikon.
 
 Stejně se chovej ke všemu podobnému, co appka v budoucnu vypíše: co doplňuje komunita, nabídni uživateli
 doplnit; co děláme my, jen oznam.

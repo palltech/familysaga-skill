@@ -31,6 +31,9 @@ zajímavosti. U známých událostí, řemesel, staveb a dobových zvyků k nim 
 doplnit i zajímavosti, které už máte. Každý text vám nejdřív ukáže.
 Napište: `Nastav můj výzkum pro FamilySaga.`
 
+**Chcete k příběhu vlastní obrázek?** Nástroj připraví zadání pro ChatGPT, Gemini nebo jiný nástroj na obrázky, ve stylu kreseb
+appky a bez jmen osob. Když se příběh stal na skutečném místě, chce po něm, ať vypadá jako tehdy. Hotový obrázek převede a přidá k příběhu.
+
 Nic si nedomýšlí a předky v archivech nehledá. Na pátrání v matrikách je nástroj
 [Rodokmen](https://github.com/sarsonj/rodokmen-skill).
 
@@ -82,7 +85,10 @@ claude plugin update familysaga@familysaga
 
 ## Soukromí
 
-- Podklady zůstávají ve vašem počítači. Do FamilySaga jde jen to, co AI ukáže a vy potvrdíte.
+- Podklady zůstávají ve vašem počítači. Do rodokmenu ve FamilySaga jde jen to, co AI ukáže a vy potvrdíte.
+- Když appce chybí obrázek k povolání nebo příběhu, AI pošle autorům FamilySaga obecný nápad, co nakreslit
+  („lidé s prázdnými pytli čekají před sýpkou“), beze jmen osob, rodů a míst. Předem vám to řekne, a když nechcete, stačí
+  říct a vypne to.
 - O žijících osobách appka ukládá jen jméno, rok narození, povolání a případně fotky. Ty vidí jen lidé, které
   do rodokmenu pozvete.
 - Podklady čte vaše AI (Claude nebo ChatGPT) podle podmínek svého provozovatele.

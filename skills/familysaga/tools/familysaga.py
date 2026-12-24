@@ -9,6 +9,10 @@ AI plní jen rodokmen.json (osoby a kdo je čí otec a matka). Tenhle program:
   stav      jestli appka má poslední podobu rodokmen.json (nic neposílá; kód 0 = má, 1 = nemá)
   odmitnuto zapíše nabídku, kterou uživatel odmítl, ať se nenabízí znovu (klíč z výpisu v hranaté závorce)
   chybi     zeptá se appky, co rodokmenu chybí: obce bez erbu, povolání bez ikony, erby čekající na schválení
+  nastroj   ukáže nebo zapíše, jaký nástroj na obrázky uživatel má (chatgpt, gemini, jiny, zadny)
+  prompt    napíše zadání na jeden obrázek k příběhu ve stylu kreseb appky (nic neposílá)
+  kresby    z hotového obrázku nebo archu udělá kresby jako v appce
+  navrhy    pošle autorům appky nápady na obecné kresby a ikony (bez ptaní, uživatel to ale musí vědět a může to vypnout)
   erb       přidá erb k obci, ke které ho appka nemá (komunitní erby; bez --ano jen ukáže, co by poslal)
 
 Použití (ze složky s rodokmen.json):
@@ -26,6 +30,7 @@ from datetime import datetime, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import nabidky  # noqa: E402  (stejná složka: domy předků a paměť na odmítnuté nabídky)
+import obrazky  # noqa: E402  (stejná složka: kresby na míru a návrhy obrázků)
 import vyzkum  # noqa: E402  (stejná složka: obrázky zajímavostí, příběh rodu a sada kreseb appky jako u výzkumu)
 
 for _s in (sys.stdout, sys.stderr):
@@ -717,7 +722,7 @@ def sestav(data, strom, slozka, popis):
     return balik, rod, len(zmeny)
 
 
-def posli(balik, rod, url, klic):
+def posli(balik, rod, url, klic, slozka):
     adresa = f"{url}/api/rody/{rod}/nahrani"
     with open(balik, "rb") as data:
         pozadavek = urllib.request.Request(adresa, data=data, method="POST", headers={
@@ -753,11 +758,25 @@ def posli(balik, rod, url, klic):
     for u in v.get("upozorneni", []):
         print(f"  upozornění appky: {u}")
     if ok and v.get("chybi"):
-        vypis_chybi(v["chybi"])
+        vypis_chybi(v["chybi"], slozka)
     return ok
 
 
-def vypis_chybi(c):
+def podklady(slozka):
+    """Z pracovního souboru nebo z výzkumu ve složce: ([(nadpis, text)] zajímavostí, {místo: výraz}, [jména osob])."""
+    cesta = os.path.join(slozka, "rodokmen.json")
+    if os.path.isfile(cesta):
+        d = nacti(cesta)
+        return ([(str(z.get("nazev") or ""), str(z.get("text") or "")) for z in d.get("zajimavosti") or [] if isinstance(z, dict)],
+                {str(m["nazev"]): None for m in d.get("mista") or [] if m.get("nazev")},
+                [str(o.get("jmeno") or "") for o in d.get("osoby") or []])
+    if os.path.isfile(os.path.join(slozka, "data", "osoby.py")):
+        stav = vyzkum.nacti_stav(slozka, None)
+        return *vyzkum.pribehy_a_mista(stav), [o["jmeno"] for o in vyzkum.osoby(stav).values()]
+    raise Chyba(f"Ve složce {slozka} není rodokmen.json ani výzkum (data/osoby.py).")
+
+
+def vypis_chybi(c, slozka):
     """Co rodokmenu chybí podle appky. Erby doplní uživatel (komunita), ikony povolání a kresby dokreslujeme my."""
     obce, povolani, cekaji = c.get("obceBezErbu") or [], c.get("povolaniBezIkony") or [], c.get("erbyCekaji") or []
     if obce:
@@ -769,7 +788,7 @@ def vypis_chybi(c):
         for e in cekaji:
             print(f"  {e['obec']} (návrh {e['navrh']})")
     if povolani:
-        print("\nPOVOLÁNÍ BEZ VLASTNÍ IKONY (appka to už nahlásila provozovateli, ikony dokreslujeme; uživatel nic dělat nemusí):")
+        print("\nPOVOLÁNÍ BEZ VLASTNÍ IKONY (appka to už nahlásila provozovateli, ikony dokreslujeme):")
         for p in povolani:
             print(f"  {p['povolani']}: {p['osob']}x, např. {', '.join(p['priklady'])}")
     neprectena = c.get("povolaniNeprectena") or []
@@ -780,7 +799,7 @@ def vypis_chybi(c):
             print(f"  {p['osoba']}: „{p['fakt']}“")
     pribehy, varianty = c.get("pribehyBezKresby") or [], c.get("maloVariantKreseb") or []
     if pribehy or varianty:
-        print("\nKRESBY K PŘÍBĚHŮM, KTERÉ BY SE HODILY (appka to už nahlásila provozovateli; uživatel nic dělat nemusí):")
+        print("\nKRESBY K PŘÍBĚHŮM, KTERÉ BY SE HODILY (appka to už nahlásila provozovateli):")
         for p in pribehy:
             print(f"  nová kresba: „{p['nazev']}“ (zatím " + (f"náhradní: {p['misto']}" if p.get("misto") else "bez obrázku") + ")")
         for v in varianty:
@@ -788,6 +807,8 @@ def vypis_chybi(c):
                   f"(opakuje se u {v['osob']} osob, např. „{'“, „'.join(v['priklady'])}“)")
     if not (obce or cekaji or povolani):
         print("\nAppka má ke všem obcím erb a ke všem povoláním ikonu.")
+    zajimavosti, mista, _ = podklady(slozka)
+    obrazky.vypis(c, slozka, zajimavosti, mista)
 
 
 def zavolej(metoda, adresa, klic, data=None, typ=None):
@@ -815,17 +836,88 @@ def pripojeni(url_z_prikazu):
     return (url_z_prikazu or url).rstrip("/"), klic
 
 
-def chybi_a_erb(arg):
-    """Příkazy chybi a erb: mluví s appkou o rodokmenu z rodokmen.json."""
-    rod = str(nacti(arg.soubor).get("rod") or "").strip()
+def oznaceni(rod, soubor):
+    """Označení rodokmenu z parametru --rod, jinak z rodokmen.json."""
+    rod = vyzkum.oznaceni_rodu(rod) if rod else str(nacti(soubor).get("rod") or "").strip()
     if not ID.match(rod):
         raise Chyba("V rodokmen.json chybí „rod“: označení rodokmenu z adresy appky.")
+    return rod
+
+
+def nastroj(arg):
+    """Příkaz nastroj: na co se skill zeptal jednou, to si složka pamatuje."""
+    podklady(arg.slozka)  # jen ve složce rodokmenu, jinde by odpověď nikdo nenašel
+    if arg.nastroj:
+        n = obrazky.zapis_nastroj(arg.slozka, arg.nastroj, arg.nazev)
+        print(f"Zapsáno, nástroj na obrázky: {n['nazev']}." + (" Kresby na míru nenabízej." if arg.nastroj == "zadny" else ""))
+    elif n := obrazky.nastroj(arg.slozka):
+        print(f"Nástroj na obrázky: {n['nazev']} ({n['nastroj']}, zapsáno {n.get('zapsano')}).")
+    else:
+        print("Nástroj na obrázky zatím nevíme. Zeptej se jednou uživatele a zapiš ho: familysaga.py nastroj chatgpt|gemini|jiny|zadny.")
+    return 0
+
+
+def prompt(arg):
+    """Příkaz prompt: hotové zadání jednoho obrázku. Jména osob v něm být nesmějí."""
+    _, _, jmena = podklady(arg.slozka)
+    if nalezena := [s for s in obrazky.jmena_v_textu(arg.motiv, jmena) if s[0].isupper()]:
+        raise Chyba(f"V motivu jsou jména z rodokmenu ({', '.join(nalezena)}). Popiš jen, co je na obrázku vidět, třeba „a miller“.")
+    if arg.rok and not 1000 <= arg.rok <= datetime.now().year:
+        raise Chyba(f"Rok {arg.rok} nedává smysl.")
+    druh = arg.nastroj or (obrazky.nastroj(arg.slozka) or {}).get("nastroj") or "chatgpt"
+    if druh == "zadny":
+        raise Chyba("Uživatel nástroj na obrázky nemá, kresbu na míru nenabízej (změna: familysaga.py nastroj).")
+    print("ZADÁNÍ (dej ho uživateli celé, ať ho vloží do nástroje na obrázky):\n")
+    print(obrazky.prompt(arg.motiv, arg.misto, arg.rok, arg.zasazeni, druh, arg.predloha))
+    if arg.misto and (arg.predloha or druh == "jiny"):
+        print("\nK zadání musí uživatel přiložit fotku nebo starou pohlednici toho místa, bez ní ho nástroj nezná.")
+    print("\nHotový obrázek ulož do složky a převeď: familysaga.py kresby <obrázek> --jmena <jméno> --kam obrazky")
+    return 0
+
+
+def navrhy(arg):
+    """Příkaz navrhy: nápady na obecné kresby a ikony pro autory appky. Na souhlas se neptá, ale poprvé to uživatel musí
+    vědět (--oznameno) a může to vypnout. Texty před odesláním nevidí, proto je shoda se jmény zastaví (--zkontrolovano)."""
+    if obrazky.NAVRHY in nabidky.odmitnute(arg.slozka):
+        raise Chyba(f"Uživatel posílání návrhů vypnul, nic se neposlalo (zapnout: familysaga.py odmitnuto {obrazky.NAVRHY} --zpet).")
+    data, chyby = obrazky.zkontroluj_navrhy(nacti(arg.soubor))
+    if chyby:
+        raise Chyba("Návrhy se neposlaly:\n  " + "\n  ".join(chyby))
+    rod = oznaceni(arg.rod, os.path.join(arg.slozka, "rodokmen.json"))
+    _, mista, jmena = podklady(arg.slozka)
+    podezrele = False
+    for druh in ("kresby", "ikony"):
+        for n in data[druh]:
+            print(f"  {n.get('tema') or n.get('povolani')}: {n['motiv']}")
+            # Místo mívá stejné jméno jako věc (most, písek), příjmení jako řemeslo: rozhodne ten, kdo to čte.
+            if shoda := obrazky.jmena_v_textu(f"{n['motiv']} {n['anglicky']}", [*jmena, *mista]):
+                podezrele = True
+                print(f"    ZKONTROLUJ, že to není jméno osoby nebo místa: {', '.join(shoda)}")
+    if podezrele and not arg.zkontrolovano:
+        raise Chyba("Nic se neposlalo. Jména osob a míst z návrhů odstraň. Když je to jen stejně znějící obecné slovo, přidej --zkontrolovano.")
+    if not (arg.oznameno or obrazky.navrhy_oznameny(arg.slozka)):
+        print(f"Zatím jsem nic neposlal, uživatel o tom ještě neví. Řekni mu: „{obrazky.OZNAMENI}“ Pak spusť znovu s --oznameno.")
+        return 0
+    url, klic = pripojeni(arg.url)
+    if arg.oznameno:
+        obrazky.zapis_oznameni(arg.slozka)
+    v, ok = zavolej("POST", f"{url}/api/rody/{rod}/navrhy-obrazku", klic, json.dumps(data, ensure_ascii=False).encode("utf-8"), "application/json")
+    if not ok:
+        chyba = "; ".join(v.get("chyby") or ["appka návrhy odmítla"])
+        raise Chyba("Tahle verze appky návrhy ještě nepřijímá, nic se neposlalo." if re.match("HTTP 40[45]", chyba) else chyba)
+    print(f"POSLÁNO autorům appky, nových návrhů: {v['novych']}. Jsou bez jmen a bez označení rodokmenu.")
+    return 0
+
+
+def chybi_a_erb(arg):
+    """Příkazy chybi a erb: mluví s appkou o rodokmenu z rodokmen.json (chybi s --rod i o výzkumu ve složce)."""
+    rod = oznaceni(getattr(arg, "rod", None), arg.soubor)
     url, klic = pripojeni(arg.url)
     if arg.prikaz == "chybi":
         v, ok = zavolej("GET", f"{url}/api/rody/{rod}/chybi", klic)
         if not ok:
             raise Chyba("; ".join(v.get("chyby") or ["appka odmítla"]))
-        vypis_chybi(v)
+        vypis_chybi(v, os.path.dirname(os.path.abspath(arg.soubor)))
         return 0
     cesta = arg.obrazek if os.path.isabs(arg.obrazek) else os.path.join(os.path.dirname(os.path.abspath(arg.soubor)), arg.obrazek)
     if not os.path.isfile(cesta):
@@ -928,6 +1020,26 @@ def main():
     a.add_argument("--zpet", action="store_true", help="zrušit odmítnutí, uživatel si to rozmyslel")
     a = s.add_parser("chybi", help="co rodokmenu chybí podle appky")
     a.add_argument("soubor", nargs="?", default="rodokmen.json")
+    a.add_argument("--rod", help="označení rodokmenu (ve složce výzkumu, kde rodokmen.json není)")
+    a.add_argument("--url")
+    a = s.add_parser("nastroj", help="jaký nástroj na obrázky uživatel má")
+    a.add_argument("nastroj", nargs="?", choices=list(obrazky.NASTROJE), help="bez něj jen vypíše, co je zapsané")
+    a.add_argument("--nazev", help="jméno jiného nástroje")
+    a.add_argument("--slozka", default=".", help="složka s rodokmen.json nebo složka výzkumu")
+    a = s.add_parser("prompt", help="zadání na jeden obrázek k příběhu")
+    a.add_argument("--motiv", required=True, help="co je na obrázku vidět, anglicky, bez jmen osob")
+    a.add_argument("--misto", help="přesný název skutečného místa, třeba „kostel svatého Jakuba, Lhota u Litomyšle“")
+    a.add_argument("--rok", type=int, help="rok příběhu")
+    a.add_argument("--zasazeni", help="krajina a kraj anglicky, když to nejsou Čechy a Morava")
+    a.add_argument("--predloha", action="store_true", help="uživatel přiloží vlastní fotku nebo pohlednici místa")
+    a.add_argument("--nastroj", choices=[n for n in obrazky.NASTROJE if n != "zadny"], help="jinak ten zapsaný ve složce")
+    a.add_argument("--slozka", default=".", help="složka s rodokmen.json nebo složka výzkumu")
+    a = s.add_parser("navrhy", help="pošle autorům appky nápady na obecné kresby a ikony")
+    a.add_argument("soubor", help="JSON s návrhy: {\"kresby\": [...], \"ikony\": [...]}")
+    a.add_argument("--rod", help="označení rodokmenu (jinak z rodokmen.json ve složce)")
+    a.add_argument("--slozka", default=".", help="složka s rodokmen.json nebo složka výzkumu")
+    a.add_argument("--oznameno", action="store_true", help="uživatel ví, že se návrhy posílají a že to jde vypnout (stačí jednou)")
+    a.add_argument("--zkontrolovano", action="store_true", help="slova označená ZKONTROLUJ nejsou jména osob ani míst")
     a.add_argument("--url")
     a = s.add_parser("erb", help="přidá erb k obci rodokmenu")
     a.add_argument("soubor", help="rodokmen.json")
@@ -943,8 +1055,8 @@ def main():
     a.add_argument("--kam", default="obrazky", help="složka pro kresby (výchozí obrazky)")
     arg = p.parse_args()
     try:
-        if arg.prikaz == "kresby":
-            return kresby(arg)
+        if arg.prikaz in ("kresby", "nastroj", "prompt", "navrhy"):
+            return {"kresby": kresby, "nastroj": nastroj, "prompt": prompt, "navrhy": navrhy}[arg.prikaz](arg)
         if arg.prikaz == "odmitnuto":
             if not nabidky.KLIC.match(arg.klic):
                 raise Chyba(f"„{arg.klic}“ není klíč nabídky (malá písmena bez diakritiky, číslice a spojovníky).")
@@ -1007,7 +1119,7 @@ def main():
         if not arg.ano:
             print(f"Zatím jsem nic neposlal. Cíl: {url}/tree/{rod}. Až to uživatel potvrdí, spusť znovu s --ano.")
             return 0
-        if not posli(balik, rod, url, klic):
+        if not posli(balik, rod, url, klic, slozka):
             return 1
         with open(os.path.join(slozka, ".familysaga-odeslano.json"), "w", encoding="utf-8") as f:
             json.dump({"rod": rod, "otisk": otisk(data), "cas": datetime.now(timezone.utc).isoformat()}, f, ensure_ascii=False)
