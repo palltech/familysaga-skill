@@ -324,6 +324,7 @@ def stav_md(rod, rod_id, url, cil):
         "  (nejdřív bez `--ano`, po souhlasu uživatele s `--ano`). Co rodina opravila v appce, se nepřepíše.",
         f"- Co rodina mezitím změnila v appce: `python -I -X utf8 <převodní skill>/tools/zmeny.py . --rod {rod_id}`",
         "  Pustit na začátku každého sezení a před každým nahráním, změny zapracovat sem a převzetí potvrdit.",
+        f"- Co rodina badateli vzkazuje: `python -I -X utf8 <převodní skill>/tools/poznamky.py . --rod {rod_id}`",
         "- Od prvního nahrání je zdrojem rodokmenu tahle složka. Nový soubor GEDCOM už do něj appka nevezme.",
         ""])
     cesta = os.path.join(cil, "data", "STAV.md")

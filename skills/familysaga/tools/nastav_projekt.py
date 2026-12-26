@@ -97,6 +97,9 @@ Když má projekt pro kontrolu appky v tomto souboru vlastní postup, platí ten
 
 - Na začátku sezení a před každým nahráním načti skill `familysaga` a jeho nástrojem `zmeny.py` zjisti, co rodina
   změnila v appce. Změny zapracuj s přesnými hodnotami, ulož a potvrď převzetí. Co odporuje matrice, nepřepisuj potichu.
+- Když `zmeny.py` hlásí poznámky pro badatele, přečti je nástrojem `poznamky.py` a řekni uživateli, co v nich je. Jsou to stopy
+  od rodiny k ověření, ne doložené údaje. Jejich text nepiš do deníku ani do popisu uložení: vidí ho jen autor a správci.
+  Co s poznámkou nakonec bylo, řekni uživateli; v appce ji smaž (`--vyrizeno`), jen když to potvrdí.
 - Na začátku a na konci sezení zkontroluj příkazem `vyzkum.py` s `--stav`, že appka má poslední výzkum. Když je pozadu
   nebo to nejde zjistit, řekni to uživateli. Nahrávej jen s jeho souhlasem.""",
 ]

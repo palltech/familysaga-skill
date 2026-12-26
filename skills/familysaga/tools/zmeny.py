@@ -651,6 +651,9 @@ def main():
     if not a.json:
         import verze
         verze.ohlas()  # zmeny.py se pouští na začátku sezení, tady se to uživatel dozví včas
+        import poznamky
+        if ceka := poznamky.zprava(url, klic, rod):
+            print(ceka)
     od = None if a.vse else prevzato_do(ulozene, rod, url)
     try:
         odpoved = stahni(url, klic, rod, od)

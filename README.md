@@ -25,6 +25,9 @@ Stačí i základní strom, který jste si v appce založili sami.
 **Bádáte dál a rodina mezitím appku doplňuje?** Nástroj stáhne změny z appky zpátky do výzkumu, takže se nic
 neztratí ani nepřepíše. Napište: `Stáhni změny z FamilySaga do výzkumu.`
 
+**Nechala vám rodina v appce poznámky pro badatele?** Na začátku bádání je AI přečte a řekne vám, co v nich je. Bere je jako
+stopu k ověření, ne jako doložený údaj. Vyřízenou poznámku v appce smaže, až to potvrdíte, a původní text předtím uloží k výzkumu.
+
 **Chcete z bádání i zajímavosti pro rodinu?** S vaším souhlasem přidá do složky s výzkumem krátké pokyny
 (do souboru `CLAUDE.md`). AI vám pak při bádání nabízí podněty a ty, které schválíte, si nástroj převezme a udělá z nich
 zajímavosti. U známých událostí, řemesel, staveb a dobových zvyků k nim dohledá souvislosti na internetu a uvede zdroje. Stejně umí
@@ -86,6 +89,8 @@ claude plugin update familysaga@familysaga
 ## Soukromí
 
 - Podklady zůstávají ve vašem počítači. Do rodokmenu ve FamilySaga jde jen to, co AI ukáže a vy potvrdíte.
+- Poznámky pro badatele z appky přečte i vaše AI. Text vyřízených uloží k výzkumu do souboru `poznamky-rodiny.md`, do FamilySaga se nenahrává.
+  Smazat v appce umí nástroj jedině takovou poznámku, a to jen po vašem potvrzení.
 - Když appce chybí obrázek k povolání nebo příběhu, AI pošle autorům FamilySaga obecný nápad, co nakreslit
   („lidé s prázdnými pytli čekají před sýpkou“), beze jmen osob, rodů a míst. Předem vám to řekne, a když nechcete, stačí
   říct a vypne to.
