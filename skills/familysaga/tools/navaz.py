@@ -418,8 +418,8 @@ def main():
                  "Když tady už bádáte, výsledky nahrajte příkazem vyzkum.py. Jinak zvolte novou prázdnou složku.")
     url, klic = vyzkum.nastaveni_nahravani(a.url, None)
     if not klic and not a.archiv:
-        sys.exit("Chybí klíč. V appce: Nastavení rodokmenu, Nahrávání z výzkumu, vytvořit klíč. Appka ukáže obsah"
-                 " souboru .familysaga.json: uložte ho do své domovské složky.")
+        sys.exit("Chybí klíč. V appce: Nastavení, záložka Data, Nahrávání z výzkumu, Propojit s AI. Appka ukáže kód,"
+                 " ten předejte příkazem „familysaga.py propoj <kód>“ a klíč se uloží sám.")
 
     docasna = tempfile.mkdtemp(prefix="familysaga-navaz-")
     try:

@@ -55,8 +55,8 @@ Postup je stejný. **Nic nepřevádíš a žádný `rodokmen.json` nevytváří�
 výzkumu, bádá se nástrojem Rodokmen a výsledky se vracejí do téhož rodokmenu. Nikdo se nezdvojí a co rodina
 v appce opravila, zůstane.
 
-1. Zeptej se na označení rodokmenu (z adresy `familysaga.eu/tree/<označení>`) a proveď uživatele vytvořením
-   klíče (viz Krok 4). Klíč nikdy nechtěj do rozhovoru. Převzít rodokmen smí jen jeho správce.
+1. Zeptej se na označení rodokmenu (z adresy `familysaga.eu/tree/<označení>`) a propoj se s appkou kódem
+   (viz Krok 4, „Propojení s appkou“). Klíč nikdy nechtěj do rozhovoru. Převzít rodokmen smí jen jeho správce.
 2. Vyber s uživatelem **prázdnou složku** pro výzkum a pusť v ní:
 
    ```
@@ -108,8 +108,8 @@ i se zápisy z matrik, výřezy, přepisy a příběhy:
 python -I -X utf8 <složka skillu>/tools/vyzkum.py . --rod <označení rodokmenu>
 ```
 
-1. Zeptej se na označení rodokmenu (z adresy `familysaga.eu/tree/<označení>`) a proveď uživatele vytvořením klíče
-   (viz Krok 4). Klíč nikdy nechtěj do rozhovoru.
+1. Zeptej se na označení rodokmenu (z adresy `familysaga.eu/tree/<označení>`) a propoj se s appkou kódem
+   (viz Krok 4, „Propojení s appkou“). Klíč nikdy nechtěj do rozhovoru.
 2. Pusť příkaz bez `--ano`. Vypíše, co by nahrál. Řekni to uživateli lidsky: kolik předků, generací, zápisů.
    Během práce vypisuje průběh, u velkého výzkumu trvá desítky vteřin.
    - **NAHRÁNÍ TEĎ NEPŮJDE** (chybí klíč, účet rodokmen nespravuje, appka neodpovídá): přehled ukaž, ale o souhlas
@@ -414,9 +414,30 @@ python -I -X utf8 <složka skillu>/tools/familysaga.py kontrola rodokmen.json
 Oprav chyby, které vypíše. Uživateli pak ukaž souhrn (kolik předků, kolik generací, kdo se nepřenese a proč)
 a zeptej se, jestli to tak má jít do appky.
 
-K nahrání potřebuje uživatel účet ve FamilySaga a klíč: **Nastavení rodokmenu, oddíl Nahrávání z výzkumu,
-vytvořit klíč.** Appka ukáže obsah souboru `.familysaga.json`, který si uloží do své domovské složky.
-Proveď ho tím krok za krokem. **Klíč po něm nikdy nechtěj do rozhovoru a nikam ho neopisuj.**
+**Propojení s appkou.** K nahrání potřebuje uživatel účet ve FamilySaga a tenhle počítač musí mít přístupový
+klíč. Stačí to udělat jednou. Když už propojeno je (příkazy nehlásí „Chybí klíč“), tenhle odstavec přeskoč.
+
+1. Řekni uživateli, ať ve FamilySaga klepne vpravo nahoře na kulaté tlačítko se svou iniciálou, zvolí
+   **Nastavení**, otevře záložku **Data** a v oddílu **Nahrávání z výzkumu** klepne na **Propojit s AI**.
+2. Appka ukáže krátký kód (třeba `ABCD-EFGH`). Platí 10 minut a jen jednou. Uživatel ti ho napíše.
+3. Pusť hned:
+
+   ```
+   python -I -X utf8 <složka skillu>/tools/familysaga.py propoj <kód>
+   ```
+
+   Program si za kód vyzvedne klíč a uloží ho do souboru `.familysaga.json` v domovské složce. Klíč nevypíše.
+4. Řekni uživateli, že je propojeno. V appce se mu u kódu objeví „Propojeno“ a v seznamu nový klíč.
+
+Když kód neplatí (prošel, už byl použit, překlep), požádej o nový: v appce stačí klepnout na **Nový kód**.
+
+**Jednorázový kód do rozhovoru smí, klíč ne.** Kód je po použití k ničemu. Klíč (začíná `fs_`) po uživateli
+nikdy nechtěj, nečti ho ze souboru a nikam ho neopisuj. Kdyby ti ho přesto napsal, řekni mu, ať ho v Nastavení
+zruší a propojí se znovu kódem.
+
+Záloha, když propojení kódem nejde (program řekne, že ho appka neumí, nebo nemáš jak pouštět příkazy na počítači
+uživatele): v témže oddílu je **Ruční postup**. Appka ukáže obsah souboru `.familysaga.json`, který si uživatel
+sám uloží do své domovské složky. Proveď ho tím krok za krokem.
 
 ```
 python -I -X utf8 <složka skillu>/tools/familysaga.py nahraj rodokmen.json --popis "První převod: tabulka a dva křestní listy"

@@ -646,8 +646,8 @@ def main():
         return
 
     if not klic:
-        sys.exit("Chybí klíč. V appce: Nastavení rodokmenu, Nahrávání z výzkumu, vytvořit klíč. Appka ukáže obsah"
-                 " souboru .familysaga.json: uložte ho do své domovské složky.")
+        sys.exit("Chybí klíč. V appce: Nastavení, záložka Data, Nahrávání z výzkumu, Propojit s AI. Appka ukáže kód,"
+                 " ten předejte příkazem „familysaga.py propoj <kód>“ a klíč se uloží sám.")
     if not a.json:
         import verze
         verze.ohlas()  # zmeny.py se pouští na začátku sezení, tady se to uživatel dozví včas

@@ -82,8 +82,9 @@ claude plugin update familysaga@familysaga
 ## Použití
 
 1. Dejte všechny podklady do jedné složky a otevřete ji v AI.
-2. Ve FamilySaga v Nastavení rodokmenu, oddíl **Nahrávání z výzkumu**, vytvořte klíč a uložte ho podle
-   pokynů do počítače. Klíč nikdy nepište do rozhovoru s AI.
+2. Ve FamilySaga otevřete Nastavení, záložku **Data**, a v oddílu **Nahrávání z výzkumu** klepněte na
+   **Propojit s AI**. Větu s krátkým kódem, kterou uvidíte, pošlete své AI a ta se propojí sama. Kód platí
+   10 minut a jen jednou. Samotný přístupový klíč do rozhovoru s AI nikdy nepište.
 3. Napište AI: `Chci převést svůj rodokmen do FamilySaga. Použij nástroj FamilySaga. Podklady jsou v této složce.`
 
 ## Soukromí

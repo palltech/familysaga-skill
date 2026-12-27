@@ -1098,8 +1098,9 @@ def chybi_klic():
     """Kde klíč vzít a kam ho uložit. Častý omyl ve Windows (jiné jméno souboru) řekne rovnou."""
     domov = os.path.expanduser("~")
     soubor = os.path.join(domov, ".familysaga.json")
-    text = ("chybí přístupový klíč. V appce otevřete Nastavení rodokmenu, oddíl Nahrávání z výzkumu, a vytvořte ho."
-            f" Obsah, který appka ukáže, uložte do souboru {soubor} (jméno začíná tečkou)")
+    text = ("chybí přístupový klíč. V appce otevřete Nastavení, záložku Data, oddíl Nahrávání z výzkumu, a klepněte na Propojit s AI."
+            " Appka ukáže kód, ten předejte příkazem „familysaga.py propoj <kód>“ a klíč se uloží sám."
+            f" Ručně: tamtéž vytvořte klíč a obsah, který appka ukáže, uložte do souboru {soubor} (jméno začíná tečkou)")
     if os.path.exists(soubor):
         return text + ". Ten soubor existuje, ale klíč („klic“) v něm není"
     for jmeno in (".familysaga.json.txt", "familysaga.json", "familysaga.json.txt"):

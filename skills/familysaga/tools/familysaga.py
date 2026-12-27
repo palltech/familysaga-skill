@@ -13,6 +13,7 @@ AI plní jen rodokmen.json (osoby a kdo je čí otec a matka). Tenhle program:
   prompt    napíše zadání na jeden obrázek k příběhu ve stylu kreseb appky (nic neposílá)
   kresby    z hotového obrázku nebo archu udělá kresby jako v appce
   navrhy    pošle autorům appky nápady na obecné kresby a ikony (bez ptaní, uživatel to ale musí vědět a může to vypnout)
+  propoj    za jednorázový kód z appky vyzvedne klíč a uloží ho do ~/.familysaga.json (klíč nevypisuje)
   erb       přidá erb k obci, ke které ho appka nemá (komunitní erby; bez --ano jen ukáže, co by poslal)
 
 Použití (ze složky s rodokmen.json):
@@ -21,7 +22,8 @@ Použití (ze složky s rodokmen.json):
     python -I -X utf8 <skill>/tools/familysaga.py nahraj rodokmen.json --popis "První převod z tabulky" --ano
 
 Adresa appky a klíč: soubor ~/.familysaga.json ({"url": "...", "klic": "fs_..."}) nebo proměnné
-FAMILYSAGA_URL a FAMILYSAGA_KLIC. Klíč nikdy nepatří do složky s rodokmenem ani do rozhovoru.
+FAMILYSAGA_URL a FAMILYSAGA_KLIC. Soubor zapíše příkaz propoj. Klíč nikdy nepatří do složky s rodokmenem
+ani do rozhovoru, jednorázový kód k propojení do rozhovoru smí.
 Jen standardní knihovna Pythonu, nic se neinstaluje.
 """
 import argparse, hashlib, json, os, re, shutil, sys, urllib.error, urllib.parse, urllib.request, zipfile
@@ -46,14 +48,24 @@ ROK = re.compile(r"(?<!\d)(1[5-9]\d\d|20\d\d)(?!\d)")
 ZNACKY = ("*", "~", "×", "†", "pohřben")
 
 
+CHYBI_KLIC = ("Chybí klíč. V appce: Nastavení, záložka Data, Nahrávání z výzkumu, Propojit s AI. Appka ukáže kód,"
+              " ten předejte příkazem „familysaga.py propoj <kód>“ a klíč se uloží sám.")
+RUCNE = ("Jde to i ručně: v appce Nastavení, záložka Data, Nahrávání z výzkumu, Ruční postup. Appka ukáže obsah"
+         " souboru .familysaga.json, ten si uživatel uloží do své domovské složky sám.")
+
+
 class Chyba(Exception):
     pass
+
+
+def soubor_nastaveni():
+    return os.path.join(os.path.expanduser("~"), ".familysaga.json")
 
 
 def nastaveni():
     """Adresa appky a klíč: proměnné prostředí, jinak ~/.familysaga.json."""
     url, klic = os.environ.get("FAMILYSAGA_URL"), os.environ.get("FAMILYSAGA_KLIC")
-    soubor = os.path.join(os.path.expanduser("~"), ".familysaga.json")
+    soubor = soubor_nastaveni()
     if os.path.isfile(soubor):
         try:
             with open(soubor, encoding="utf-8-sig") as f:
@@ -828,11 +840,62 @@ def zavolej(metoda, adresa, klic, data=None, typ=None):
         raise Chyba(f"Appka neodpovídá ({getattr(ex, 'reason', ex)}).")
 
 
+def propoj(arg):
+    """Za jednorázový kód z appky vyzvedne klíč a uloží ho. Klíč se nikdy nevypisuje, ani při chybě."""
+    soubor, ulozene = soubor_nastaveni(), {}
+    try:
+        with open(soubor, encoding="utf-8-sig") as f:
+            ulozene = json.load(f)
+    except (ValueError, OSError):
+        pass  # chybí nebo je poškozený: stejně ho přepíšeme
+    if not isinstance(ulozene, dict):
+        ulozene = {}
+    url = (arg.url or os.environ.get("FAMILYSAGA_URL") or ulozene.get("url") or VYCHOZI_URL).rstrip("/")
+    pozadavek = urllib.request.Request(f"{url}/api/propojeni", data=json.dumps({"kod": arg.kod.strip()}).encode("utf-8"), method="POST",
+                                       headers={"Content-Type": "application/json", "User-Agent": "familysaga"})
+    try:
+        with urllib.request.urlopen(pozadavek, timeout=60) as o:
+            v = json.loads(o.read().decode("utf-8"))
+    except urllib.error.HTTPError as ex:
+        telo = ex.read().decode("utf-8", errors="replace")
+        if ex.code in (400, 429):
+            try:
+                raise Chyba(str(json.loads(telo)))
+            except ValueError:
+                pass
+        raise Chyba(f"Appka na {url} propojení kódem neumí (HTTP {ex.code}). {RUCNE}")
+    except ValueError:
+        raise Chyba(f"Appka na {url} propojení kódem neumí. {RUCNE}")
+    except (urllib.error.URLError, OSError) as ex:
+        raise Chyba(f"Appka na {url} neodpovídá ({getattr(ex, 'reason', ex)}). Kód platí dál, zkuste to za chvíli znovu.")
+    klic = v.get("klic") if isinstance(v, dict) else None
+    if not isinstance(klic, str) or not klic.startswith("fs_"):
+        raise Chyba(f"Appka na {url} propojení kódem neumí. {RUCNE}")
+
+    # Nejdřív vedle a s právy jen pro majitele, pak přejmenovat: klíč nikdy neleží v souboru čitelném pro ostatní.
+    docasny = soubor + ".novy"
+    try:
+        if os.path.exists(docasny):
+            os.remove(docasny)
+        with os.fdopen(os.open(docasny, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="utf-8", newline="\n") as f:
+            json.dump({"url": url, "klic": klic}, f, ensure_ascii=False)
+            f.write("\n")
+        os.replace(docasny, soubor)
+    except OSError as ex:
+        raise Chyba(f"Klíč se nepodařilo uložit do {soubor} ({ex}). Klíč v appce vznikl: v Nastavení ho zrušte"
+                    " (je v seznamu poslední) a nechte si ukázat nový kód.")
+    print(f"Propojeno s {url}. Klíč je uložený v {soubor}, nikam ho neopisujte.")
+    if ulozene.get("klic") and ulozene.get("klic") != klic:
+        print("Soubor už klíč měl, nahradil ho nový. Starý klíč v appce platí dál: kdo ho nepoužívá jinde, zruší ho v Nastavení.")
+    if os.environ.get("FAMILYSAGA_KLIC"):
+        print("POZOR: je nastavená proměnná FAMILYSAGA_KLIC a ta má před souborem přednost.")
+    return 0
+
+
 def pripojeni(url_z_prikazu):
     url, klic = nastaveni()
     if not klic:
-        raise Chyba("Chybí klíč. V appce: Nastavení rodokmenu, Nahrávání z výzkumu, vytvořit klíč. Appka ukáže obsah"
-                    " souboru .familysaga.json: uložte ho do své domovské složky.")
+        raise Chyba(CHYBI_KLIC)
     return (url_z_prikazu or url).rstrip("/"), klic
 
 
@@ -1004,6 +1067,9 @@ def main():
     a = s.add_parser("popis", help="stáhne z appky popis pro AI")
     a.add_argument("--url")
     a.add_argument("--kam", default="appka.md")
+    a = s.add_parser("propoj", help="za jednorázový kód z appky vyzvedne klíč a uloží ho")
+    a.add_argument("kod", help="kód z appky (Nastavení, Data, Nahrávání z výzkumu, Propojit s AI), třeba ABCD-EFGH")
+    a.add_argument("--url", help="adresa appky (jinak FAMILYSAGA_URL, ~/.familysaga.json, https://familysaga.eu)")
     a = s.add_parser("stav", help="má appka poslední podobu rodokmen.json?")
     a.add_argument("soubor", nargs="?", default="rodokmen.json")
     for jmeno in ("kontrola", "balik", "nahraj"):
@@ -1057,6 +1123,8 @@ def main():
     try:
         if arg.prikaz in ("kresby", "nastroj", "prompt", "navrhy"):
             return {"kresby": kresby, "nastroj": nastroj, "prompt": prompt, "navrhy": navrhy}[arg.prikaz](arg)
+        if arg.prikaz == "propoj":
+            return propoj(arg)
         if arg.prikaz == "odmitnuto":
             if not nabidky.KLIC.match(arg.klic):
                 raise Chyba(f"„{arg.klic}“ není klíč nabídky (malá písmena bez diakritiky, číslice a spojovníky).")
@@ -1114,8 +1182,7 @@ def main():
         url, klic = nastaveni()
         url = (arg.url or url).rstrip("/")
         if not klic:
-            raise Chyba("Chybí klíč. V appce: Nastavení rodokmenu, Nahrávání z výzkumu, vytvořit klíč. Appka ukáže obsah"
-                        " souboru .familysaga.json: uložte ho do své domovské složky.")
+            raise Chyba(CHYBI_KLIC)
         if not arg.ano:
             print(f"Zatím jsem nic neposlal. Cíl: {url}/tree/{rod}. Až to uživatel potvrdí, spusť znovu s --ano.")
             return 0
