@@ -180,7 +180,7 @@ def osoby(stav):
         # u rodu převzatého z appky (navaz.py). Bez id je to "k<číslo>".
         vysledek[o.get("id") or f"k{n}"] = dict(kekule=n, jmeno=o.get("n", "?"), roky=o.get("y", ""), stav=o.get("st", "unk"),
                                  pohlavi=pohlavi or "", fakta=list(o.get("f", [])), poznamka=o.get("note", ""),
-                                 zapisy=list(o.get("r", [])), sourozenci=list(o.get("sib", [])),
+                                 zapisy=list(o.get("r", [])),
                                  **{k: list(o[k]) for k in ("dok", "poradi") if k in o},
                                  **{k: list(o[k]) for k in ("fotky", "vzpominky") if o.get(k)})
     id_cisla = {o["kekule"]: oid for oid, o in vysledek.items()}  # vazby smí předka jmenovat číslem
@@ -197,7 +197,7 @@ def osoby(stav):
         vysledek[oid] = dict(vztah=k, jmeno=jmeno, roky=roky or "", stav=o.get("st", ""), pohlavi=o.get("sex", ""),
                              fakta=fakta, poznamka=o.get("t", ""),
                              zapisy=list(o.get("r", [])),
-                             **{k: list(o[v]) for k, v in (("sourozenci", "sib"), ("dok", "dok"), ("poradi", "poradi")) if v in o},
+                             **{k: list(o[k]) for k in ("dok", "poradi") if k in o},
                              **({"vazby": [(d, id_cisla.get(kdo, f"k{kdo}") if isinstance(kdo, int) else kdo) for d, kdo in o["vazby"]]}
                                 if o.get("vazby") else {}),
                              **{k: list(o[k]) for k in ("fotky", "vzpominky") if o.get(k)})
@@ -224,6 +224,57 @@ def chyby_vzpominek(kdo, vzpominky):
         chyby.append(f"{kdo}: vzpomínka je moc dlouhá (text {NEJVIC_TEXT_VZPOMINKY}, kdo {NEJVIC_KDO}, kdy {NEJVIC_KDY} znaků).")
     if len(set(v)) < len(v):
         chyby.append(f"{kdo}: stejná vzpomínka je tu dvakrát.")
+    return chyby
+
+
+def id_sourozence(u_koho, jmeno, obsazena=()):
+    """Id, pod kterým appka vede sourozence zapsaného dřív jen jménem: <id osoby>-sib-<jméno> (SourozenciNaOsoby.cs)."""
+    bez = "".join(c for c in unicodedata.normalize("NFD", jmeno).lower() if unicodedata.category(c) != "Mn")
+    oid = f"{u_koho}-sib-" + (re.sub(r"-+", "-", "".join(c if c.isalnum() else "-" for c in bez)).strip("-") or "x")
+    zaklad, i = oid, 2
+    while oid in obsazena:
+        oid, i = f"{zaklad}-{i}", i + 1
+    return oid
+
+
+def chyby_sib(stav, vsechny):
+    """Seznam sourozenců jen jménem (sib) FamilySaga zrušila: sourozenec je osoba v SIDE jako každý jiný příbuzný.
+    Ke každému řádku vypíše hotový záznam se stejným id, jaké má ten člověk v appce, ať se nezaloží podruhé."""
+    chyby = []
+    id_predka = {o["kekule"]: oid for oid, o in vsechny.items() if o.get("kekule") is not None}
+    polozky = [(f"P[{n}]", o, id_predka.get(n, f"k{n}"), n, n) for n, o in (stav.get("P") or {}).items()]
+    polozky += [("SIDE", o, o.get("id"), o.get("k"), o.get("id")) for o in stav.get("SIDE") or []]
+    for kde, o, oid, k, vazba in polozky:
+        if not o.get("sib"):
+            continue
+        if oid is None:
+            chyby.append(f"{o.get('n', '?')} ({kde}): má seznam sib, ten už FamilySaga nevede. Sourozence zapiš jako osoby do SIDE"
+                         " s vazby=[(\"sourozenec\", <id téhle osoby>)] (nejdřív jí dej id) a sib smaž.")
+            continue
+        radky, obsazena, nevlastni = [], set(vsechny), None
+        for radek in o["sib"]:
+            if re.match(r"^[^\s():]+:", radek):
+                nevlastni = radek
+                continue
+            m = re.match(r"^(.*?)\s*\(([^()]*\d[^()]*)\)", radek)
+            jmeno, roky, dodatek = (m[1].strip(), m[2].strip(), radek[m.end():].strip(" ,;.")) if m else (radek.strip(), "", "")
+            ma_jmeno = bool(jmeno) and len(jmeno) <= 120 and jmeno[0].isupper()
+            sid = id_sourozence(oid, jmeno if ma_jmeno else radek[:60])
+            if sid in vsechny:
+                radky.append(f"    # „{radek}“ už v SIDE je (id=\"{sid}\"), řádek jen smaž")
+                continue
+            sid = id_sourozence(oid, jmeno if ma_jmeno else radek[:60], obsazena)
+            obsazena.add(sid)
+            pary = [f"k={k!r}", f"id={sid!r}", f"n={(jmeno if ma_jmeno else 'Neznámý sourozenec')!r}"]
+            if roky:
+                pary.append(f"y={roky!r}")
+            if not ma_jmeno or dodatek:
+                pary.append(f"t={(dodatek if ma_jmeno else radek)!r}")
+            pary.append(f"vazby=[(\"sourozenec\", {vazba!r})]")
+            radky.append(f"    dict({', '.join(pary)})," + (f"  # nevlastní ({nevlastni}): místo sourozenec dej vazby"
+                         " (\"rodic\", <společný rodič>) a druhého rodiče, když ve výzkumu je" if nevlastni else ""))
+        chyby.append(f"{o.get('n', '?')} ({kde}): seznam sib (sourozenci jen jménem) už FamilySaga nevede, každý sourozenec je osoba."
+                     " Smaž sib a do SIDE zapiš (id nech, pod ním už může být v appce):\n" + "\n".join(radky))
     return chyby
 
 
@@ -851,9 +902,6 @@ def zapis_xml(rod_id, stav, pridano, zmeneno, aktualizace, cil, projekt, z_commi
         el(e, "roky", o["roky"] or None)
         for f in o["fakta"]:
             el(e, "fakt", f)
-        # Známí sourozenci jen jako text „Jméno (roky)“: v appce řádek „sourozenci“ v detailu, ne osoby.
-        for s in o.get("sourozenci") or []:
-            el(e, "sourozenec", s)
         for druh, kdo in o.get("vazby") or []:
             el(e, "vazba", druh=druh, osoba=kdo)
         el(e, "poznamka", o["poznamka"] or None)
@@ -1045,6 +1093,7 @@ def zkontroluj(stav, projekt, url, vyrezy, z_commitu=None):
     """Příběh rodu a obrázky zajímavostí a příběhu před nahráním. vyrezy = obrázky zápisů v balíku {jméno: cesta}.
     Vrací (chyby, upozornění, řádky přehledu). S chybou se nenahrává (rozbitý odkaz do appky nepatří)."""
     chyby, upo, prehled = chyby_vazeb(osoby(stav)) if stav.get("SIDE") else [], [], []
+    chyby += chyby_sib(stav, osoby({"P": None, "SIDE": None, **stav}))
     for oid, o in osoby({"P": None, "SIDE": None, **stav}).items():
         chyby += chyby_vzpominek(f"{o['jmeno']} ({oid})", o.get("vzpominky") or [])
     seznam = zajimavosti(stav.get("zajimavosti"))

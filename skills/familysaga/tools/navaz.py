@@ -26,6 +26,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import zmeny  # noqa: E402  (stejná složka: změny z appky)
 import vyzkum  # noqa: E402  (stejná složka: převod výzkumu na balík, podle něj se ověřuje cesta tam a zpátky)
 
+# Nevyplněná místa ve stromu v jazycích appky (MistaKVyplneni.cs).
+NEVYPLNENO = ("(doplňte)", "(fill in)", "(ergänzen)", "(uzupełnij)", "(invullen)", "(fyll i)", "(da completare)")
+
 # ---------- stažení ----------
 
 def stahni(url, klic, cesta, kam=None):
@@ -74,7 +77,6 @@ def precti(koren):
                        pridano=o.get("pridano"), zmeneno=o.get("zmeneno"),
                        jmeno=text(o, "jmeno") or "?", roky=text(o, "roky"),
                        fakta=[(f.text or "").strip() for f in o.findall("fakt")],
-                       sourozenci=[s for s in ((x.text or "").strip() for x in o.findall("sourozenec")) if s],
                        vazby=[(v.get("druh"), v.get("osoba")) for v in o.findall("vazba")],
                        poznamka=text(o, "poznamka"),
                        vzpominky=[bez_prazdnych(dict(zip(("text", "kdo", "kdy"), vyzkum.vzpominka({"text": v.text, "kdo": v.get("kdo"), "kdy": v.get("kdy")}))))
@@ -148,8 +150,6 @@ def osoby_py(rod, doklady):
         if o["roky"]:
             pary.append(("y", o["roky"]))
         pary += [("st", o["stav"]), ("f", o["fakta"])]
-        if o["sourozenci"]:
-            pary.append(("sib", o["sourozenci"]))
         if o["poznamka"]:
             pary.append(("note", o["poznamka"]))
         pary += odkazy(o, True)
@@ -162,8 +162,6 @@ def osoby_py(rod, doklady):
         if o["pohlavi"]:
             pary.append(("sex", o["pohlavi"]))
         pary.append(("f", o["fakta"]))
-        if o["sourozenci"]:
-            pary.append(("sib", o["sourozenci"]))
         if o["poznamka"]:
             pary.append(("t", o["poznamka"]))
         if o["vazby"]:
@@ -176,7 +174,7 @@ def osoby_py(rod, doklady):
         "# Převzato z rodokmenu ve FamilySaga (navaz.py). Formát: nástroj Rodokmen, reference/data.md.",
         "# Přímí předci podle čísel: 1 = výchozí osoba, otec osoby n má číslo 2n, matka 2n+1.",
         "#   n jméno, y roky, st stav doložení (doc matrika, prob pravděpodobné, fam od rodiny, mh cizí strom, unk neznámé),",
-        "#   f fakta, sib sourozenci jen textem, note poznámka, r klíče zápisů z data/zaznamy.json.",
+        "#   f fakta, note poznámka, r klíče zápisů z data/zaznamy.json.",
         "#   id = stálé id osoby ve FamilySaga. NEMĚNIT A NEMAZAT: podle něj appka pozná, že je to tentýž člověk.",
         "#   fotky fotky člověka v pořadí, první je portrét: soubor ve složce výzkumu, popis, rok.",
         "#   vzpominky co se o člověku vypráví: text, kdo to vypráví, kdy.",
@@ -463,7 +461,7 @@ def main():
     print(f"Převzato z {'archivu ' + archiv if a.archiv else f'{url}/tree/{rod_id}'} do {cil}:")
     print(f"  {len(predku)} předků v {max(predku, default=0).bit_length()} generacích, {len(rod['osoby']) - len(predku)}"
           f" dalších příbuzných, {len(rod['zapisy'])} zápisů a dokladů, {obrazku} obrázků, {len(rod['mista'])} míst.")
-    doplnit = [o["jmeno"] for o in rod["osoby"] if "(doplňte)" in o["jmeno"]]
+    doplnit = [o["jmeno"] for o in rod["osoby"] if o["jmeno"].endswith(NEVYPLNENO)]
     if doplnit:
         print(f"  Místa ve stromu, která v appce ještě nikdo nevyplnil: {', '.join(doplnit)}. Zeptej se na ně"
               " uživatele a doplň je v data/osoby.py (id nech), jinak není od čeho bádat.")

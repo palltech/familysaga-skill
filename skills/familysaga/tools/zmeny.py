@@ -42,7 +42,7 @@ PUVOD = {0: "z vyprávění", 1: "z rodinného dokladu", 2: "z matriky"}
 JINA_VERZE = 3
 # Pole appky -> klíč v data/osoby.py (P a SIDE se liší jen u poznámky a vazby).
 POLE_P = {"jmeno": "n", "roky": "y", "stav": "st", "pohlavi": "sex", "fakta": "f", "poznamka": "note",
-          "sourozenci": "sib", "zapisy": "r", "fotky": "fotky", "vzpominky": "vzpominky", "kekule": "číslo v P", "vztah": "k"}
+          "zapisy": "r", "fotky": "fotky", "vzpominky": "vzpominky", "kekule": "číslo v P", "vztah": "k"}
 POLE_SIDE = dict(POLE_P, vazby="vazby", poznamka="t", kekule="(v P pod tímto číslem)")
 POLE_ZAPISU = {"original": "prepisy.json[klíč].orig", "preklad": "prepisy.json[klíč].cs",
                **{p: f"zaznamy.json, {p}" for p in ("nazev", "popis", "druh", "datum", "shrnuti", "svazek", "snimek", "odkaz")},
@@ -113,8 +113,6 @@ def osoba_pro_vyzkum(cela, cesty=None):
     if POHLAVI.get(o.get("pohlavi")):
         vysledek["sex"] = POHLAVI[o["pohlavi"]]
     vysledek["f"] = o.get("fakta") or []
-    if o.get("sourozenci"):
-        vysledek["sib"] = o["sourozenci"]
     if o.get("zapisy"):
         vysledek["r"] = o["zapisy"]
     if o.get("fotky"):
@@ -158,10 +156,10 @@ def kde_ve_vyzkumu(cil, klic, osoby, doklady=(), nazvy=()):
         return f"zápis „{klic}“ (data/zaznamy.json, přepis a překlad v prepisy.json)"
     o = osoby.get(klic)
     if o is None and "-sib-" in klic:
-        # Sourozenec zapsaný ve výzkumu jen textem (sib): appka z něj při nahrání udělala osobu.
+        # Sourozenec, kterého měl výzkum dřív jen jménem (zrušený seznam sib): appka z něj udělala osobu.
         u = osoby.get(klic.split("-sib-")[0])
-        return (f"osoba {klic} (ve výzkumu jen jménem v sib" + (f" u {u['jmeno']}, P[{u['kekule']}]" if u and u.get("kekule") is not None else "")
-                + f": založit v SIDE s id=\"{klic}\" a vazby, řádek ze sib smazat)")
+        return (f"osoba {klic} (sourozenec" + (f" osoby {u['jmeno']}, P[{u['kekule']}]" if u and u.get("kekule") is not None else "")
+                + f", ve výzkumu není: založit v SIDE s id=\"{klic}\" a vazby)")
     if o is None:
         return f"osoba {klic} (ve výzkumu není)"
     if o.get("kekule") is not None:
@@ -286,7 +284,7 @@ def uz_ve_vyzkumu(z, osoby, zapisy, odkazy, svazky):
             return fotky_v_appce(o.get("fotky")) == fotky_v_appce(hodnota_pro_vyzkum(pole, plati))
         if pole == "vzpominky":
             return vzpominky_pro_vyzkum(o.get("vzpominky")) == hodnota_pro_vyzkum(pole, plati)
-        if pole not in ("jmeno", "roky", "stav", "pohlavi", "fakta", "sourozenci", "poznamka", "kekule", "vztah", "vazby", "zapisy"):
+        if pole not in ("jmeno", "roky", "stav", "pohlavi", "fakta", "poznamka", "kekule", "vztah", "vazby", "zapisy"):
             return None
         ma = odkazy.get(z["klicCile"]) if pole == "zapisy" else o.get(pole)
     elif pole == "*":

@@ -77,7 +77,7 @@ def mista_z_faktu(fakta):
 
 def vzor_stavby(nazev, vyraz=None):
     """Výraz, podle kterého se dům pozná v údajích. Bez vlastního (dům zapsaný ručně v appce ho nemá) z názvu:
-    „Dům čp. 5 v Lipnici“ je i „Lipnice čp. 5“. Stejně to dělá appka."""
+    „Dům čp. 512 v Lipnici“ je i „Lipnice čp. 512“. Stejně to dělá appka."""
     m = None if vyraz else re.search(r"\bč\.?\s*p\.?\s*(\d+)", nazev, re.I)
     if not m:
         return re.compile(vyraz or re.escape(nazev), re.I)

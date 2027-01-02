@@ -159,6 +159,12 @@ def rozbor(data, slozka, url=None):
             elif podle[r].get("pohlavi") and podle[r]["pohlavi"] != chci:
                 upo.append(f"osoba „{oid}“: {role} „{r}“ má jiné pohlaví, než role čeká.")
         chyby += vyzkum.chyby_vzpominek(f"osoba „{oid}“", o.get("vzpominky") or [])
+        if o.get("sourozenci"):
+            # Seznam jen se jmény FamilySaga zrušila. Kdo z něj už v appce je, má tam id <id osoby>-sib-<jméno>.
+            chyby.append(f"osoba „{oid}“: pole sourozenci už FamilySaga nevede, každý sourozenec je osoba. Zapiš je mezi osoby"
+                         f" (otec a matka jako u „{oid}“, nebo \"sourozenec\": \"{oid}\") a pole smaž. Id, ať se v appce nezdvojí: "
+                         + ", ".join(f"„{r}“ = {vyzkum.id_sourozence(oid, re.sub(r'\s*\(.*$', '', str(r)).strip() or str(r)[:60])}"
+                                     for r in seznam(o["sourozenci"])) + ".")
         for role in ("partner", "sourozenec"):
             for r in idcka(o.get(role)):
                 if r not in podle:
@@ -490,8 +496,7 @@ def prilezitosti(data, strom, odmitnuto=()):
     if not strom["pribeh"] and nejvyssi >= 4:
         ven.append(("Příběh rodu", f"rodokmen má {nejvyssi} generací, ale žádný souvislý příběh rodu (pole pribeh):"
                     " appka ho ukáže jako vyprávění po kapitolách od nejstaršího předka k dnešku."))
-    bez_sourozencu = sum(1 for k, o in predci if k > 1 and not o.get("sourozenci")
-                         and not any(v == k for v in strom["vztah"].values()))
+    bez_sourozencu = sum(1 for k, o in predci if k > 1 and not any(v == k for v in strom["vztah"].values()))
     if bez_sourozencu:
         ven.append(("Sourozenci předků", f"u {bez_sourozencu} předků neznáme žádného sourozence."))
     nedolozeni = sum(1 for o in prenesene if (o.get("stav") or "fam") != "doc")
@@ -638,6 +643,7 @@ def sestav(data, strom, slozka, popis):
     obsah = {}
     for oid, o in podle.items():
         if oid in kekule or oid in vztah:
+            # „sourozenci“ už pole není (vždy None): v otisku zůstává, ať se nezmění u všech osob naráz.
             obsah["osoba:" + oid] = otisk([o.get(k) for k in ("jmeno", "roky", "stav", "pohlavi", "fakta", "sourozenci", "poznamka", "doklady")]
                                           + [kekule.get(oid), vztah.get(oid)] + ([o["fotky"]] if o.get("fotky") else [])
                                           + ([strom["vazby"][oid]] if strom["vazby"].get(oid) else [])
@@ -677,8 +683,6 @@ def sestav(data, strom, slozka, popis):
         el(e, "roky", o.get("roky"))
         for f in seznam(o.get("fakta")):
             el(e, "fakt", f)
-        for s in seznam(o.get("sourozenci")):
-            el(e, "sourozenec", s)
         for druh, koho in strom["vazby"].get(oid, []):
             el(e, "vazba", druh=druh, osoba=koho)
         el(e, "poznamka", o.get("poznamka"))

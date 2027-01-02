@@ -104,6 +104,9 @@ Když je ve složce `data/osoby.py` (a obvykle `data/zaznamy.json` a složka `vy
 s nástrojem Rodokmen. **Nic nepřevádíš a žádný `rodokmen.json` nevytváříš.** Výzkum se nahraje celý tak, jak je,
 i se zápisy z matrik, výřezy, přepisy a příběhy:
 
+Je ve složce vedle výzkumu i podsložka `Podklady` s dalšími soubory? Řekni to uživateli a zeptej se, jestli chce
+nahrát jen výzkum, nebo z podkladů ještě něco doplnit. Sám od sebe je do výzkumu nepřidávej.
+
 ```
 python -I -X utf8 <složka skillu>/tools/vyzkum.py . --rod <označení rodokmenu>
 ```
@@ -191,7 +194,7 @@ které v appce platí; návrhy rodiny, které správce ještě neschválil, v ni
 4. Když program píše **POZOR**, stojí nová osoba z appky na místě, kde má výzkum někoho jiného. Nejčastěji je to
    tentýž člověk, kterého rodina doplnila a bádání našlo zároveň: pak dostane záznam ve výzkumu `id` z appky.
    Jestli je to on, potvrdí uživatel.
-   Osoba s id `...-sib-...` je sourozenec, kterého má výzkum jen jménem v `sib`: založ ho v `SIDE` s tím id a s `vazby` a řádek ze `sib` smaž.
+   Osoba s id `...-sib-...` je sourozenec, kterého měl výzkum dřív jen jménem: založ ho v `SIDE` s tím id a s `vazby`.
 5. Výzkum ulož (commit, když je v gitu), pusť příkaz znovu a zkontroluj, že už nic nechybí. Potom převzetí potvrď
    příkazem s `--prevzato`, který program vypsal, a soubor `data/appka.json` taky ulož.
 
@@ -290,7 +293,9 @@ Zbytek tohoto návodu je pro všechny ostatní podklady.
 
 ## Krok 1: podklady
 
-Požádej uživatele, ať dá všechno, co má, do jedné složky, a tu otevři. Přijmi cokoli:
+Podklady hledej v pracovní složce a v její podsložce `Podklady`: návod na webu radí zkopírovat je právě tam
+(v jiném jazyce se podsložka jmenuje jinak, třeba `Unterlagen`, `Materiały`, `Underlag`). Když žádné nenajdeš, požádej
+uživatele, ať všechno, co má, zkopíruje do podsložky `Podklady`, nebo ať řekne, kde to je. Přijmi cokoli:
 
 - tabulky (Excel, CSV), dokumenty (Word, PDF, text), ručně psané poznámky,
 - fotku nebo sken nakresleného stromu,
@@ -343,7 +348,6 @@ dělá pomocný program.
       "roky": "1890-1962",
       "stav": "fam",
       "fakta": ["* 12. 3. 1890 Lhota čp. 14", "× 5. 2. 1919 Lhota, Anna Dvořáková", "† 3. 11. 1962 Litomyšl", "kovář ve Lhotě"],
-      "sourozenci": ["Josef Novák (1888-1915)"],
       "poznamka": "Z křestního listu (opis 1938) a podle tabulky tety Marie.",
       "doklady": ["krestni_list_frantisek_novak_1890"],
       "fotky": [{"obrazek": "fotky/frantisek.jpg", "popis": "František před kovárnou", "rok": "asi 1925"}],
@@ -380,14 +384,16 @@ Pravidla:
   když `re` (bez něj název) najde v jejích faktech. `druh`: `dum`, `kostel` nebo `jine`. Polohu neodhaduj: čísla
   domů se často měnila, zapiš stavbu, jen když je ověřené, že dnešní dům je ten z dokladu, a do `popis` napiš podle čeho.
 - **`otec` a `matka`** jsou id jiných osob. Z nich program sám spočítá místa ve stromu.
-- **Příbuzní mimo přímou linii** (appka je umí ukázat i ve stromu, ve Vrstvách volba Příbuzní):
+- **Příbuzní mimo přímou linii** (appka je umí ukázat i ve stromu, v Zobrazení volba Příbuzní):
   - sourozenec předka, jeho děti a děti výchozí osoby: vyplň `otec` a `matka` jako u předků, u nevlastního jen společného
     rodiče (a druhého, když je známý);
   - manžel příbuzného nebo další manžel předka: `"partner": "<id>"` (i seznam), stačí u jednoho z nich;
   - sourozenec, když rodiče neznáme: `"sourozenec": "<id>"`;
   - kdo se takhle zapsat nedá (kmotr, „nějaký strýc“): `"patri_k": "<id předka>"` a poznámka, co je zač. Do stromu se nenakreslí.
-  - Vztah nehádej. Sourozence piš jako osoby. Koho necháš v `sourozenci` jen jménem a roky, z toho appka při nahrání
-    udělá osobu sama, ať jde k němu přidat rodina.
+  - Vztah nehádej. Sourozenec je vždycky osoba, jako by ho někdo přidal v appce ručně: každý zvlášť, se jménem, roky
+    a vztahem. Víš o něm jen to, že byl („další tři děti“)? Zapiš osobu `Neznámý sourozenec` a co víš, dej do poznámky.
+    Seznam jen se jmény (`sourozenci`, ve výzkumu `sib`) už FamilySaga nevede: program ho odmítne a vypíše, jak řádky
+    přepsat na osoby i s id, pod kterým je appka už může mít.
 - **`stav`:** převedená data jsou `fam` (údaj od rodiny). `doc` jen když je v podkladech snímek nebo přepis
   matričního zápisu, `mh` když je údaj převzatý z cizího stromu. Nepovyšuj.
 - **`fotky`** jsou fotky člověka, nejvýš 10, `popis` a `rok` nepovinné. První je portrét na kartě ve stromu: dej na ni snímek,
